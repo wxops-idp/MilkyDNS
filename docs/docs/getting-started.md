@@ -2,6 +2,7 @@
 title: Getting started
 description: "Install MilkyDNS on a cluster with Crossplane, and create a first resource."
 nav_order: 2
+has_children: true
 ---
 
 # Getting started
@@ -9,6 +10,8 @@ nav_order: 2
 
 Install the Configuration package, then create a first resource.
 {: .fs-5 .fw-300 }
+
+New to MilkyDNS? Read the [Concepts](concepts.md) first: what it does, in five minutes.
 
 1. TOC
 {:toc}
