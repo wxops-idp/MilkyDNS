@@ -1,0 +1,79 @@
+# Every pull request and push to main, and every release: lint, known vulnerabilities, the package builds (pushed only by release.yaml),
+# generated files current, unit tests with coverage — for the Go, Python and KCL functions alike; each language's tools only when it is used.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CROSSPLANE_CLI_VERSION: v2.5.0      # the CLI installer wants the "v"; make run passes the chart version 2.5.0
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.10.0
+  PYTHON_VERSION: "3.13"              # the generated Python functions want >=3.11,<3.14
+  KCL_VERSION: v0.12.4
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-python@v5
+        if: hashFiles('functions/*/pyproject.toml') != ''
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install the kcl CLI
+        if: hashFiles('functions/*/kcl.mod') != ''
+        run: |
+          curl -fsSL "https://github.com/kcl-lang/cli/releases/download/${KCL_VERSION}/kcl-${KCL_VERSION}-linux-amd64.tar.gz" | tar -xz kcl
+          sudo install -m 0755 kcl /usr/local/bin/kcl
+      - name: Install golangci-lint and govulncheck
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
+          go install golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}
+      - name: Lint every function and Go module
+        run: make lint
+      - name: No known vulnerability in the code paths called
+        run: make vuln
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-python@v5
+        if: hashFiles('functions/*/pyproject.toml') != ''
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install the kcl CLI
+        if: hashFiles('functions/*/kcl.mod') != ''
+        run: |
+          curl -fsSL "https://github.com/kcl-lang/cli/releases/download/${KCL_VERSION}/kcl-${KCL_VERSION}-linux-amd64.tar.gz" | tar -xz kcl
+          sudo install -m 0755 kcl /usr/local/bin/kcl
+      - name: Install the crossplane CLI
+        run: |
+          curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_VERSION=${CROSSPLANE_CLI_VERSION} sh
+          sudo mv crossplane /usr/local/bin/
+      - name: The package builds, and its generated bindings and reference tables are up to date
+        run: |
+          make build
+          git diff --exit-code -- schemas
+          pip install pyyaml
+          make reference-check
+      - name: Unit tests, with coverage
+        run: |
+          make coverage | tee coverage.txt
+          { echo "### Unit test coverage"; echo; echo "| Function | Coverage |"; echo "|---|---|";
+            awk '/%$/ { printf "| %s | %s |\n", $1, $2 }' coverage.txt; } >> "$GITHUB_STEP_SUMMARY"

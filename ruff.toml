@@ -1,0 +1,6 @@
+# ruff for every Python function (make lint): pyflakes, pycodestyle, import order, bugbear and pyupgrade; the formatter's defaults.
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[lint.isort]
+known-first-party = ["function"]   # each function's own package
