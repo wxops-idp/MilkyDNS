@@ -1,0 +1,29 @@
+# A question: how to set something up or use it.
+name: Question or help
+description: How do I set this up, use it, or make it fit my cluster?
+title: "[QUESTION] "
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [documentation](https://my-org.github.io/myproject/) may already answer it — and if it does not, the answer here can become a docs page.
+        **Remove tokens, passwords, secrets and kubeconfigs** from everything you paste.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you are trying to do
+      description: The goal, not only the error.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: The resources you applied, the commands you ran, the doc page you followed, and where it stopped.
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Status, events or error messages, if any.
+      render: shell

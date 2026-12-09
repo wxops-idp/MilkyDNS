@@ -1,0 +1,35 @@
+# Projects shown as cards on the docs hub (hub/index.md, used with `bootstrap.py --mode hub`).
+# One entry per project. Only `name`, `description` and `docs` are required.
+#
+#   name:        card title
+#   description: one line; keep it short so the card links to the docs instead of repeating them
+#   docs:        a path on this domain ("/project-a/", for sites of the same GitHub org) or a full URL
+#   repo:        repository URL (optional)
+#   icon:        square image, path on this domain or full URL (optional)
+#   status:      active | beta | archived (optional, shown as a label)
+#   version:     latest released version (optional)
+#   featured:    true to show it with `{% include project_cards.html featured=true %}` (optional)
+#   archived_versions: docs of old major versions, see README "Archive an old major version" (optional)
+
+- name: Project A
+  description: A short line about what Project A does.
+  docs: /project-a/
+  repo: https://github.com/your-org/project-a
+  status: active
+  version: v2.1.0
+  featured: true
+  archived_versions:
+    - name: v1
+      url: /project-a-v1/
+
+- name: Project B
+  description: A short line about what Project B does.
+  docs: /project-b/
+  repo: https://github.com/your-org/project-b
+  status: beta
+
+- name: Other project
+  description: Docs hosted on another domain, reached through a short link.
+  docs: /other-project/
+  repo: https://github.com/another-org/other-project
+  status: active

@@ -1,0 +1,8 @@
+_output/
+*.xpkg
+.DS_Store
+docs/badges/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage

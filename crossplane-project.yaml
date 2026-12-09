@@ -1,0 +1,21 @@
+apiVersion: dev.crossplane.io/v1alpha1
+kind: Project
+metadata:
+  name: myproject
+spec:
+  architectures:
+  - amd64
+  - arm64
+  crossplane:
+    version: '>=v2.5.0'
+  dependencies:
+  - k8s:
+      version: v1.36.0
+    type: k8s
+  description: One line that says what MyProject does.
+  license: Apache-2.0
+  repository: ghcr.io/my-org/myproject
+  schemas:
+    languages:
+    - go
+  source: github.com/my-org/myproject
