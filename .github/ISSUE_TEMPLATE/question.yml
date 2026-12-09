@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The [documentation](https://my-org.github.io/myproject/) may already answer it — and if it does not, the answer here can become a docs page.
+        The [documentation](https://wxops-idp.github.io/MilkyDNS/) may already answer it — and if it does not, the answer here can become a docs page.
         **Remove tokens, passwords, secrets and kubeconfigs** from everything you paste.
   - type: textarea
     id: goal

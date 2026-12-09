@@ -1,6 +1,6 @@
-# A feature: something MyProject should do.
+# A feature: something MilkyDNS should do.
 name: Feature request
-description: Something MyProject should do.
+description: Something MilkyDNS should do.
 title: "[FEATURE] "
 labels: [enhancement]
 body:

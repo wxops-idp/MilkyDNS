@@ -2,23 +2,21 @@
 #  Docs site settings. Filled by scripts/bootstrap.py at the repository root (or docs/scripts/bootstrap.py for
 #  the site alone); everything below it works as is. See README.md for the full guide.
 # =====================================================================================================
-title: Project Name
-tagline: One line that says what the project does
-description: >-
-  Two sentences for search engines and link previews: what the project is, who it is for and what
-  you can do with it.
+title: "MilkyDNS"
+tagline: "The mysterious milkyway to connect multi-cluster each other"
+description: "MilkyDNS: The mysterious milkyway to connect multi-cluster each other."
 # Where the site is served. Under a shared docs domain (docs.example.com/<repo>/): url is the domain and
 # baseurl is "/<repo>". On its own domain (project.example.com): baseurl is "".
-url: https://docs.example.com
-baseurl: /project-name
-repo_url: https://github.com/your-org/project-name
+url: "https://wxops-idp.github.io"
+baseurl: "/MilkyDNS"
+repo_url: "https://github.com/wxops-idp/MilkyDNS"
 # "All docs" link back to the docs hub (leave empty to hide it)
-hub_url: https://docs.example.com/
+hub_url: ""
 # Freeze this site as the docs of an old major version: banner on every page + noindex (see README)
 archived:
   enabled: false
   version: v1
-  latest_url: https://docs.example.com/project-name/
+  latest_url: "https://wxops-idp.github.io/MilkyDNS/"
 # =====================================================================================================
 
 # Theme: Just the Docs (https://just-the-docs.com), loaded as a remote theme: GitHub Pages builds it with
@@ -52,15 +50,13 @@ mermaid:
 # Header links. Keep "All docs" in sync with hub_url (bootstrap.py updates both).
 aux_links:
   GitHub:
-    - https://github.com/your-org/project-name
-  All docs:
-    - https://docs.example.com/
+    - https://github.com/wxops-idp/MilkyDNS
 aux_links_new_tab: false
 
 # "Edit this page on GitHub" at the bottom of every page
 gh_edit_link: true
 gh_edit_link_text: Edit this page on GitHub
-gh_edit_repository: https://github.com/your-org/project-name
+gh_edit_repository: "https://github.com/wxops-idp/MilkyDNS"
 gh_edit_branch: main
 gh_edit_source: docs      # the site lives in docs/ of the repository
 gh_edit_view_mode: edit
@@ -72,9 +68,9 @@ footer_content: >-
 twitter:
   card: summary_large_image
 social:
-  name: Project Name
+  name: "MilkyDNS"
   links:
-    - https://github.com/your-org/project-name
+    - https://github.com/wxops-idp/MilkyDNS
 # Google Search Console: paste the verification code, or verify the domain with a DNS TXT record instead
 # webmaster_verifications:
 #   google: <verification-code>

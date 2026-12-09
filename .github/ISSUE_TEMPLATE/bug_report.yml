@@ -1,13 +1,13 @@
-# A bug: MyProject does not do what the docs say.
+# A bug: MilkyDNS does not do what the docs say.
 name: Bug report
-description: MyProject does not behave as the docs say.
+description: MilkyDNS does not behave as the docs say.
 title: "[BUG] "
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Check [Troubleshooting](https://my-org.github.io/myproject/docs/troubleshooting.html) first — your problem may be there.
+        Thanks for reporting. Check [Troubleshooting](https://wxops-idp.github.io/MilkyDNS/docs/troubleshooting.html) first — your problem may be there.
         **Remove tokens, passwords, secrets and kubeconfigs** from everything you paste.
   - type: input
     id: kind
@@ -40,7 +40,7 @@ body:
     attributes:
       label: Versions
       value: |
-        - MyProject: (the tag in your Configuration's `spec.package`, or the commit if built from source)
+        - MilkyDNS: (the tag in your Configuration's `spec.package`, or the commit if built from source)
         - Crossplane:
         - Kubernetes, and where it runs:
     validations:

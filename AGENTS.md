@@ -1,6 +1,6 @@
 # Agent guide
 
-MyProject is a Crossplane Project (`crossplane-project.yaml`), built with the `crossplane` CLI v2.5.0 for Crossplane v2.5.0. Read
+MilkyDNS is a Crossplane Project (`crossplane-project.yaml`), built with the `crossplane` CLI v2.5.0 for Crossplane v2.5.0. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) before changing anything.
 
 Commands: `make test`, `make build` (also regenerates `schemas/`), `make run` / `make stop`, `make e2e`, `make docs-serve`. `make help` lists the rest.
@@ -20,4 +20,4 @@ Rules:
 4. Keep it small: README under 150 lines, one doc page per kind, file headers of 1–3 lines, no history in comments.
 5. State behaviour once, as a test name.
 
-All kinds use the API group `myproject.example.com` and keep the `X` prefix.
+All kinds use the API group `wxops.cloud` and keep the `X` prefix.

@@ -1,4 +1,4 @@
-module github.com/my-org/myproject/tests
+module github.com/wxops-idp/MilkyDNS/tests
 
 go 1.26
 

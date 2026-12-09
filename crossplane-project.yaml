@@ -1,7 +1,7 @@
 apiVersion: dev.crossplane.io/v1alpha1
 kind: Project
 metadata:
-  name: myproject
+  name: milkydns
 spec:
   architectures:
   - amd64
@@ -12,10 +12,10 @@ spec:
   - k8s:
       version: v1.36.0
     type: k8s
-  description: One line that says what MyProject does.
+  description: The mysterious milkyway to connect multi-cluster each other
   license: Apache-2.0
-  repository: ghcr.io/my-org/myproject
+  repository: ghcr.io/wxops-idp/milkydns
   schemas:
     languages:
     - go
-  source: github.com/my-org/myproject
+  source: github.com/wxops-idp/MilkyDNS

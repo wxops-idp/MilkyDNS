@@ -55,11 +55,11 @@ kubectl apply -f - <<EOF
 apiVersion: pkg.crossplane.io/v1
 kind: Configuration
 metadata:
-  name: myproject
+  name: milkydns
 spec:
-  package: ghcr.io/my-org/myproject:vX.Y.Z
+  package: ghcr.io/wxops-idp/milkydns:vX.Y.Z
 EOF
-kubectl wait configuration/myproject --for=condition=Healthy --timeout=10m
+kubectl wait configuration/milkydns --for=condition=Healthy --timeout=10m
 ```
 
 Or build it from source on a local control plane: `make run`.
