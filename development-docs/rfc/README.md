@@ -5,4 +5,4 @@ The `Status` column is what's next.
 
 | RFC | Proposal | Status |
 |---|---|---|
-| [001](001-first-version.md) | Call a service in another cluster by name: `XFleet`, `XCluster`, `XServiceExport` | Draft — next: phase 0, the ADRs and the caller check |
+| [001](001-first-version.md) | Call a service in another cluster by name: `XFleet`, `XCluster`, `XServiceExport` | Draft — phase 0 is done; next: phase 1, `XFleet` and `XCluster` |

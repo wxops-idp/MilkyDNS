@@ -144,7 +144,7 @@ kind is a plain manifest.
 
 ## Joining a cluster
 
-**Decided 2026-12-24: the first certificate by hand, everything after over mTLS.** A cluster needs the fleet CA for only two things: its first certificate
+**Decided in [ADR-007](adr/007-joining-and-certificates.md): the first certificate by hand, everything after over mTLS.** A cluster needs the fleet CA for only two things: its first certificate
 and each renewal. It never calls it for a request between services.
 
 ```mermaid
@@ -168,7 +168,8 @@ sequenceDiagram
   cluster's name.
 - **A cluster offline past its certificate's expiry joins again by hand.** So certificates last weeks, not hours. Proposed: 30 days, renewed after 20, which
   survives a 10-day outage.
-- **Leaving** is removing the entry: peers stop accepting the cluster when they next pull the fleet file, without waiting for expiry, and its OpenBao role goes.
+- **Leaving** is removing the entry: peers drop their routes to the cluster when they next pull the fleet file, and its OpenBao role goes. Its own calls stop
+  where it leaves `allowedClusters`, or when its certificate expires.
 
 Not chosen: a login with a ServiceAccount token (no manual step, but a hub route without mTLS), and an intermediate CA per cluster (no OpenBao, but a stolen
 spoke CA can sign other clusters' names).

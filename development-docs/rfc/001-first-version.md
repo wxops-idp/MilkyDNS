@@ -56,7 +56,8 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 - [x] [ADR-002](../adr/002-l7-only.md): L7 only, HTTP and gRPC first, glue only.
 - [x] [ADR-003](../adr/003-traefik-gateway.md): Traefik first; other gateways after v0.1.0.
-- [ ] ADRs: names; pull-only sync; joining and certificates.
+- [x] [ADR-005](../adr/005-names.md): names. [ADR-006](../adr/006-pull-only.md): pull-only sync. [ADR-007](../adr/007-joining-and-certificates.md): joining
+  and certificates.
 - [x] [ADR-004](../adr/004-caller-check.md): the caller check is a Traefik plugin — a caller that is not allowed is refused ([proof](../../poc/caller-check/README.md)).
 - [x] The way out — a pod's plain HTTP and gRPC calls reach a peer over mTLS, on two clusters ([proof](../../poc/way-out/README.md)).
 
@@ -109,5 +110,4 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 5. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
    listener for pods?
 6. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
-7. Fleet names cost 8 DNS lookups per call instead of 2, because of `ndots:5`. Accept it, document `ndots` for busy callers, or choose a longer name? For
-   the ADR on names.
+7. Should an export refuse a cluster that is still in `allowedClusters` but no longer in the `XFleet`? It would make leaving immediate everywhere (ADR-007).
