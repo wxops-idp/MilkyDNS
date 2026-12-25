@@ -13,6 +13,8 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
 
 - Traefik is the first gateway, and the only one supported in v0.1.0.
 - Other gateways follow once v0.1.0 works, so that users keep the infrastructure they have. Which one comes first is decided by demand.
+- **The contract between clusters is only mTLS and `Host`.** The caller presents a certificate naming its cluster; the owner checks it. Neither side knows
+  which gateway the other runs, so two clusters of one fleet may use different ones.
 - The kinds stay neutral: no field names Traefik. What is specific to a gateway lives in one place in the functions, chosen by the `GatewayClass`.
 - Routes stay standard: `Gateway`, `HTTPRoute`, `BackendTLSPolicy`. A gateway's own objects, such as Traefik's
   `Middleware`, are attached with `ExtensionRef`.

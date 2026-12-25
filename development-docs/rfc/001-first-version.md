@@ -58,6 +58,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] [ADR-003](../adr/003-traefik-gateway.md): Traefik first; other gateways after v0.1.0.
 - [ ] ADRs: names; pull-only sync; joining and certificates.
 - [x] [ADR-004](../adr/004-caller-check.md): the caller check is a Traefik plugin — a caller that is not allowed is refused ([proof](../../poc/caller-check/README.md)).
+- [x] The way out — a pod's plain HTTP and gRPC calls reach a peer over mTLS, on two clusters ([proof](../../poc/way-out/README.md)).
 
 **Phase 1 — `XFleet` and `XCluster`, certificates by hand**
 
@@ -100,7 +101,7 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 
 ## Open questions
 
-1. `Ingress` as well as `HTTPRoute` in v0.1.0? The way in is proven for both; the way out to a peer is untested on either.
+1. `Ingress` as well as `HTTPRoute` in v0.1.0? Both ways are proven with Gateway API; with `Ingress`, only the way in.
 2. The caller check needs a plugin in Traefik's install configuration: which install steps to document, k3s's bundled Traefik first? Blocks phase 2. More
    mature options are in [ADR-004](../adr/004-caller-check.md).
 3. The end-to-end tests need three clusters; `make e2e` has one today. Several local clusters on one runner, or one cluster playing several roles?
@@ -108,3 +109,5 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 5. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
    listener for pods?
 6. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
+7. Fleet names cost 8 DNS lookups per call instead of 2, because of `ndots:5`. Accept it, document `ndots` for busy callers, or choose a longer name? For
+   the ADR on names.

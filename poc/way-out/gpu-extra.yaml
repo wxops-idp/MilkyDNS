@@ -1,0 +1,25 @@
+# Cluster gpu, on top of the caller check's manifests: a gRPC service that allows a.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grpc, namespace: demo}
+spec:
+  selector: {matchLabels: {app: grpc}}
+  template:
+    metadata: {labels: {app: grpc}}
+    spec:
+      containers: [{name: grpc, image: "registry.k8s.io/e2e-test-images/agnhost:2.53", args: [grpc-health-checking], ports: [{containerPort: 5000}]}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grpc, namespace: demo}
+spec: {selector: {app: grpc}, ports: [{port: 5000, appProtocol: kubernetes.io/h2c}]}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: grpc, namespace: demo}
+spec:
+  parentRefs: [{name: fleet, namespace: traefik}]
+  hostnames: [grpc.demo.gpu.wxops.internal]
+  rules:
+    - filters: [{type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: allow-a}}]
+      backendRefs: [{name: grpc, port: 5000}]

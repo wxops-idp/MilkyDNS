@@ -66,7 +66,7 @@ Measured once by hand, not part of `run.sh`:
 - a cluster taken off the list was refused 67 ms later, on a connection already open
 - with `abortOnPluginFailure`, Traefik does not start when the plugin is broken
 
-**Not covered:** the way out from the calling cluster, gRPC, the Traefik bundled with k3s, load, several gateway replicas.
+**Not covered:** the way out from the calling cluster and gRPC, both in [the other proof](../way-out/README.md); the Traefik bundled with k3s, load, several gateway replicas.
 
 ## Develop
 
