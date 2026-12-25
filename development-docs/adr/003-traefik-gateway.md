@@ -1,0 +1,34 @@
+# ADR-003: Traefik first, for its middleware; other gateways once the concept is proven
+
+## Status
+
+Accepted — 2026-12-25
+
+## Context
+
+Every call between clusters passes through two gateways, so the gateway decides what MilkyDNS can offer. Envoy Gateway has health-based failover built in.
+Traefik ships with k3s, and its middleware lets a platform team add behaviour to a service without changing the application.
+
+## Decision
+
+- Traefik is the first gateway, and the only one supported in v0.1.0.
+- Other gateways follow once v0.1.0 works, so that users keep the infrastructure they have. Which one comes first is decided by demand.
+- The kinds stay neutral: no field names Traefik. What is specific to a gateway lives in one place in the functions, chosen by the `GatewayClass`.
+- Routes stay standard: `Gateway`, `HTTPRoute`, `BackendTLSPolicy`. A gateway's own objects, such as Traefik's
+  `Middleware`, are attached with `ExtensionRef`.
+- Gateway API comes first. `Ingress` is proven for the way in ([ADR-004](004-caller-check.md)), but only through Traefik's annotations, so it does not
+  carry over to another gateway.
+- A team may attach its own middleware to a service it exports. The caller check always runs first, and cannot be removed or reordered.
+- Only middleware of open-source Traefik is relied on. OPA, WAF, JWT and OIDC are among those reserved for Traefik Hub.
+
+## Consequences
+
+- Rate limits, retries, header changes, circuit breakers and external authorisation come without new code; a Traefik plugin can cover what is missing.
+- **A gateway is supported when it passes the same end-to-end tests**, the security invariants of [RFC-001](../rfc/001-first-version.md) included. Most of
+  the work for each one is its own way to do the caller check.
+- A team's middleware does not move with it: the exports stay the same, the middleware is rewritten for the new gateway.
+- **The caller check is ours to assemble.** Traefik requires a client certificate but does not decide by the name in it: a plugin does ([ADR-004](004-caller-check.md)).
+- **No failover between clusters by health, for now.** From Traefik's documentation: on Kubernetes, active health checks cover only `ExternalName` Services
+  through its own CRDs, and failover by health needs file configuration. v0.1.0 does not need it, since each name means one cluster.
+
+Look again once v0.1.0 is released, to choose the second gateway. Sooner if the caller check cannot be proven in RFC-001 phase 0, or when names that span clusters are designed.

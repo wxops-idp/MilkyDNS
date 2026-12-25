@@ -26,8 +26,8 @@ Protocols that need UDP or pod IPs stay in one cluster, or use an L3 tool.
 
 **Principles**
 
-1. **L7 only.** Clusters talk HTTPS, gRPC or TLS-wrapped TCP on `:443` (DNS over TLS on `:853` is optional). No VPN, no route exchange, no NAT between
-   pod networks: any CNI, any distribution, overlapping CIDRs.
+1. **L7 only.** Clusters exchange HTTP and gRPC over mTLS on `:443` ([ADR-002](adr/002-l7-only.md)). No VPN, no route exchange, no NAT between pod
+   networks: any CNI, any distribution, overlapping CIDRs.
 2. **Compose, don't invent.** Every component below is an upstream project with its own maintainers.
 3. **Control plane apart from data plane.** The hub holds names and membership. Application traffic goes from spoke to spoke.
 4. **Identity on every hop.** Every connection between clusters needs a client certificate from the fleet CA. A source IP is never proof.
@@ -134,7 +134,7 @@ name follows, with failover.
 | Option | For | Against |
 |---|---|---|
 | A. The pod (cert-manager `csi-driver-spiffe`) | one hop fewer; the callee sees the workload's identity | every application must load, present and reload a certificate |
-| **B. The local gateway**, as egress | no application change; the place for retries and failover | one more hop; pod to gateway is plain HTTP inside the cluster; the callee sees the calling *cluster* |
+| **B. The local gateway**, as egress | no application change; the place for middleware | one more hop; pod to gateway is plain HTTP inside the cluster; the callee sees the calling *cluster* |
 | C. A mesh sidecar or node proxy | workload identity without application changes | a mesh on every cluster |
 
 Traefik can present a client certificate to a backend (`tls.backend.clientCertificateRef` with a `BackendTLSPolicy`) *(source)*. A workload that needs its
@@ -162,13 +162,8 @@ own identity at the callee may use A later.
 
 ### Authorisation
 
-A valid fleet certificate proves membership, not permission. Requiring one is standard Gateway API (`tls.frontend`), supported by Traefik *(source)*.
-Checking *which* caller it names is not:
-
-- Traefik's `passTLSClientCert` copies the certificate's names into a header; it decides nothing. Its OPA middleware is in the paid Traefik Hub *(source)*.
-- So the check needs `ForwardAuth` to a small policy service. Candidates: OPA, or Kuadrant's Authorino. Neither integration is verified.
-- Envoy Gateway's authorisation rules match IP, JWT, headers and location, with no certificate field *(source)*, so changing gateway does not remove the gap.
-- Istio authorises by workload identity natively, at the price of a mesh.
+A valid fleet certificate proves membership, not permission. Requiring one is standard Gateway API (`tls.frontend`); deciding *which* cluster may call which
+service is a small Traefik plugin that reads the verified certificate ([ADR-004](adr/004-caller-check.md)).
 
 ### Spokes with no inbound address
 
@@ -182,7 +177,7 @@ one. **Proposed: such a spoke only consumes in the first version;** if it must a
 | **MCS API** | the standard `ServiceExport` and `ServiceImport`; needs an implementation | **Use** as the contract for the location-free name |
 | **CoreDNS** | DNS server | **Use.** `template`, `multicluster` and DNS over HTTPS with client certificates are built in *(source)* |
 | **cert-manager** | certificates | **Use**, with `csi-driver-spiffe` for workloads that hold their own |
-| **Gateway API, Traefik** | the edge | **Use.** Manifests stay standard, so the gateway can change |
+| **Gateway API, Traefik** | the edge | **Use.** Traefik first, other gateways once v0.1.0 works ([ADR-003](adr/003-traefik-gateway.md)) |
 | **k8gb** | DNS-based global balancing: round robin, weighted, failover, GeoIP | **Beside** it: users reaching the nearest cluster |
 | **Kuadrant** | DNS, TLS, auth and rate-limit policies on Gateway API; for Istio and Envoy Gateway | **Learn from** its policy model. Not usable with Traefik as is; Authorino may be |
 | **Submariner** | L3 tunnels between clusters, with MCS discovery; overlapping CIDRs need Globalnet | **Alternative** when pod-to-pod IP is really needed; against principle 1 |
@@ -218,10 +213,11 @@ During development: each phase of [RFC-001](rfc/001-first-version.md) ends with 
 
 ## Open questions
 
-1. The caller check: OPA or Authorino behind `ForwardAuth`?
+1. How the caller-check plugin is installed into a Traefik that already runs.
 2. Certificate names: per cluster (`spiffe://<fleet>/cluster/<name>`) or down to namespace and ServiceAccount? Who may request which?
 3. Rotating the fleet root without an outage.
-4. Location-free names: is failover Traefik's (`TraefikService`) or DNS's? What counts as healthy?
+4. Location-free names: the local gateway should choose the cluster, but Traefik
+   cannot yet fail over by health on Kubernetes ([ADR-003](adr/003-traefik-gateway.md)). What counts as healthy?
 5. DNS on Talos and kubeadm, which offer no separate hook.
 6. Raw TCP by SNI passthrough: the gateway then cannot check the client certificate, so the service must.
 7. The cluster's own identity (name, environment, role): a ConfigMap or an `EnvironmentConfig`? DARPlane needs the same answer.

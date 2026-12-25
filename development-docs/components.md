@@ -35,7 +35,7 @@ flowchart LR
     end
     XCA -.->|"pull"| FILE
     XCB -.->|"pull"| FILE
-    GWA ==>|"requests and health checks, mTLS"| GWB
+    GWA ==>|"requests, mTLS"| GWB
 ```
 
 **The hub never writes to a cluster and holds no credential for one.** Every cluster pulls and applies to itself.
@@ -52,7 +52,7 @@ metadata:
 spec:
   zone: wxops.internal
   trustDomain: wxops.internal        # certificates carry spiffe://wxops.internal/cluster/<name>
-  healthCheck:                       # how members check each other's gateway
+  healthCheck:                       # how a member's gateway is checked
     path: /healthz
     interval: 10s
   clusters:
@@ -85,8 +85,8 @@ spec:
   gatewayClassName: traefik
 ```
 
-- **Creates, in this cluster:** its certificate, renewed by cert-manager; the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route and one
-  health check per peer; the CoreDNS that answers the fleet zone with the local gateway.
+- **Creates, in this cluster:** its certificate, renewed by cert-manager; the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route per
+  peer; the CoreDNS that answers the fleet zone with the local gateway.
 - **Publishes** at its gateway, to fleet members only: its health, and the list of what it exports.
 - **Status:** joined or not, certificate expiry, fleet revision applied, peers, exports.
 
@@ -96,8 +96,8 @@ spec:
 | the trust domain or the fleet CA | requests a new certificate, and trusts old and new during the overlap |
 | the hub cannot be reached | keeps every route it has; never reads "no answer" as "no peers" |
 
-**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function makes the one outbound call to the hub. Health is
-checked by the gateway, every few seconds. A controller of our own is an [open question](#open-questions), not a dependency.
+**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function makes the one outbound call to the hub. A
+controller of our own is an [open question](#open-questions), not a dependency.
 
 ## XServiceExport
 
@@ -115,6 +115,10 @@ spec:
     port: 8000
   allowedClusters:                   # empty: nobody
     - a
+  extensionRefs:                     # optional: the gateway's own objects in this namespace, applied after the caller check
+    - group: traefik.io
+      kind: Middleware
+      name: rate-limit
 ```
 
 - **Creates, in its own namespace:** the `HTTPRoute` for `vllm.ai-suite.gpu.wxops.internal`, the caller check, and the NetworkPolicy that lets the gateway in.
@@ -133,7 +137,7 @@ is allowed and delivers.
 | [CoreDNS](https://coredns.io), our own small one | – | ✓ | fleet names, apart from the cluster's DNS | one forward in the cluster's DNS, different per distribution |
 | [cert-manager](https://cert-manager.io) | ✓ | ✓ | keys made in the cluster, renewal before expiry | an issuer that something must sign for |
 | [OpenBao](https://openbao.org) PKI, the fleet CA | ✓ | – | signs members' certificates, first and renewed | one role per cluster to set up; its root must be guarded ([joining](#joining-a-cluster)) |
-| A policy service: OPA or Authorino, not chosen | – | ✓ | the caller check behind `allowedClusters` | one more pod on the request path |
+| The caller check, our Traefik plugin | – | ✓ | enforces `allowedClusters` on every request ([ADR-004](adr/004-caller-check.md)) | a change to Traefik's own configuration; plugins are experimental in Traefik |
 
 **Not required:** Argo CD or Flux, `provider-kubernetes`, a service mesh, a CNI feature beyond NetworkPolicy, PerAuth. GitOps works with MilkyDNS, since every
 kind is a plain manifest.
@@ -187,7 +191,8 @@ ranking clusters by measured latency. It would amend [ADR-001](adr/001-project-s
 
 Every member, or only the clusters each export allows? The list helps to find services, and also shows an intruder what exists.
 
-### 4. Does the hub check health too?
+### 4. Who runs the health check?
 
-Members check their peers, which is what routing needs. A hub view would help operators, but the hub would then dial every gateway, and clusters that only
-call others have none.
+The `XFleet` says how a gateway is checked; nothing runs it yet. Traefik cannot do it on standard routes ([ADR-003](adr/003-traefik-gateway.md)). Either
+Traefik's own CRDs with one `ExternalName` Service per peer, or a small probe such as Blackbox exporter. In v0.1.0 the result would only be reported; it
+matters for routing once a name can span clusters. A hub that checks every gateway helps operators, but clusters that only call others have none.

@@ -1,0 +1,76 @@
+# ADR-004: The caller check is a small Traefik plugin that reads the verified certificate
+
+## Status
+
+Accepted — 2026-12-25
+
+## Context
+
+A valid fleet certificate proves which cluster is calling, not that it may call this service. Traefik verifies the certificate but does not decide by the
+name in it. The other policies act elsewhere: admission sees YAML, and a NetworkPolicy sees only the gateway's pod.
+
+## Decision
+
+Three layers, all generated from one `XServiceExport`:
+
+| Layer | When | Tool |
+|---|---|---|
+| Admission | an object is written | ValidatingAdmissionPolicy |
+| Network | a connection opens | NetworkPolicy |
+| **Caller check** | every request | **a Traefik plugin** |
+
+The plugin reads the certificate Traefik verified in the TLS handshake, never a header. It lets the request through only when the certificate carries exactly
+one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody.
+
+It is the one exception to "MilkyDNS ships no proxy code" ([ADR-002](002-l7-only.md)): about 60 lines, with no dependency.
+
+### Requirement
+
+**Every cluster that exports a service must load the plugin into its Traefik.** Clusters that only call others need nothing.
+
+- The platform team does it once, in Traefik's install configuration; Traefik restarts. MilkyDNS documents it and never does it silently.
+- `XCluster` reports when the plugin is missing, and no export is ready until it is there. Without it, any fleet member could call any exported service.
+- After that, a change to `allowedClusters` needs no restart.
+
+### Why it has no framework
+
+This is Traefik's plugin framework: a plain Go package with `CreateConfig`, `New` and `ServeHTTP`, and a `.traefik.yml`, run by the Yaegi interpreter inside
+Traefik. Its official example uses the standard library only, as ours does. A WASM plugin cannot do this job: its interface gives no access to the client
+certificate.
+
+## Consequences
+
+Proven in [`poc/caller-check`](../../poc/caller-check/README.md):
+
+- Refused: a cluster not on the list, no certificate, a certificate from another CA, a forged certificate header.
+- Taking a cluster off the list was effective in under 0.1 s, on a connection already open. The check costs about 0.04 ms per request.
+- It fails closed: a missing middleware gives 404, and with `abortOnPluginFailure` Traefik does not start on a broken plugin.
+
+It also works on a standard `Ingress`, and beside other sites:
+
+- An `Ingress` takes the plugin and the client certificate check through Traefik's annotations and a `TLSOption`.
+- SNI names the gateway in our design, so one more `Ingress` must claim the gateway's own name with the same `TLSOption`. Without it Traefik answers 421.
+- An ordinary public `Ingress` on the same Traefik still needs no certificate, and its name cannot be used to reach an exported service (421).
+
+To live with:
+
+- **Installing it changes Traefik's own configuration and restarts it.** On k3s that is a `HelmChartConfig`; not tested yet.
+- Traefik calls plugins experimental, and presents local ones as a way to test, so each Traefik upgrade must pass this proof first.
+- Traefik reports a route as resolved even when its middleware is missing, so `XServiceExport` must check that itself.
+- Whoever can edit the `Middleware` can change who gets in: the admission policy must protect generated objects.
+- Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).
+
+## Open: a more mature option
+
+The plugin stays while the rule is "is this cluster on the list?". The answer to look at depends on what outgrows it:
+
+| Option | Gives | Costs | Look at it when |
+|---|---|---|---|
+| Our plugin on Yaegi v2 | Traefik's newer interpreter, opt-in since v3.8 | one line in the manifest | now: the proof passes on it too |
+| Our plugin in Traefik's catalog | versions and a hash to check, no source in values | a public repository of its own | users ask for an easier install |
+| [`kyverno-authz`](https://github.com/kyverno/kyverno-authz) | the policy language PerAuth's users may know | a pod on every request; early (v0.4) | rules need paths, methods or time, and it is stable |
+| [OPA](https://www.openpolicyagent.org) | the most proven engine | a pod on every request; Rego; an adapter may be needed | the same, and it is already in use |
+| [Authorino](https://github.com/Kuadrant/authorino) | tokens and API keys as well as certificates | a pod on every request; its own operator and kinds | callers need a second identity, such as a user's token |
+
+The last three sit behind Traefik's `ForwardAuth`. They would learn the caller's name from a header that Traefik writes, so the proof above must pass for
+each, forged header included. None has been tested. `XServiceExport` does not change with any of them.

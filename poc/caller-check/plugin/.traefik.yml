@@ -1,0 +1,8 @@
+displayName: MilkyDNS caller check
+type: middleware
+import: github.com/wxops-idp/MilkyDNS/callercheck
+summary: Lets a request in only when its client certificate names an allowed cluster.
+testData:
+  trustDomain: wxops.internal
+  allowedClusters:
+    - a

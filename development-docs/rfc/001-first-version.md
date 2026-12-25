@@ -32,7 +32,7 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 |---|---|
 | the hub is unreachable, or its file is invalid | the function fails the run; every existing route stays |
 | this cluster is no longer listed | peer routes are removed, `Joined=False` |
-| a peer is down | its health check fails; only names in that cluster fail |
+| a peer is down | calls to it get a gateway error; only names in that cluster fail |
 | `allowedClusters` is empty | nobody is let in |
 | the certificate has expired | `Joined=False`; the administrator joins the cluster again |
 
@@ -45,7 +45,7 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 - a certificate header sent by the caller is ignored
 - a cluster cannot obtain a certificate for another cluster's name
 
-**Out of scope:** location-free names (`clusterset.local`) and failover between clusters, latency ranking, raw TCP, clusters behind NAT that must export,
+**Out of scope:** gateways other than Traefik, location-free names (`clusterset.local`) and failover between clusters, latency ranking, raw TCP, clusters behind NAT that must export,
 identity per workload, configuring OpenBao from Crossplane.
 
 ## Rollout
@@ -54,18 +54,21 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 **Phase 0 — decisions**
 
-- [ ] ADRs: L7 and glue only; names; pull-only sync; joining and certificates.
-- [ ] ADR: the caller check, chosen by a working example — a caller that is not allowed is refused by Traefik with the chosen policy service.
+- [x] [ADR-002](../adr/002-l7-only.md): L7 only, HTTP and gRPC first, glue only.
+- [x] [ADR-003](../adr/003-traefik-gateway.md): Traefik first; other gateways after v0.1.0.
+- [ ] ADRs: names; pull-only sync; joining and certificates.
+- [x] [ADR-004](../adr/004-caller-check.md): the caller check is a Traefik plugin — a caller that is not allowed is refused ([proof](../../poc/caller-check/README.md)).
 
 **Phase 1 — `XFleet` and `XCluster`, certificates by hand**
 
 - [ ] `XFleet` serves its file — a client without a fleet certificate is refused.
-- [ ] `XCluster` joins — a pod's plain HTTP call reaches the peer's gateway over mTLS, the service's name still in Host.
+- [ ] `XCluster` joins — a pod's plain HTTP call reaches the peer's gateway over mTLS, the service's name still in Host. The same for a gRPC call.
 - [ ] Hub off — existing routes work, and keep working after the gateway and Crossplane restart.
 
 **Phase 2 — `XServiceExport`**
 
 - [ ] The end-to-end path — a pod in `a` calls a service in `b` by name; cluster `c`, not allowed, is refused.
+- [ ] Middleware — a rate limit attached by the team applies, and never runs before the caller check.
 - [ ] Isolation — inside the owning cluster, the pod is reachable only through the gateway and from local callers explicitly allowed.
 
 **Phase 3 — renewal**
@@ -77,13 +80,31 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 - [ ] The same end-to-end test on k3s and on one managed distribution.
 - [ ] The same example written with Skupper and with Linkerd, compared in the docs: when to choose which.
+- [ ] Three demos, each a guide:
+  - a web server in one cluster, called from another;
+  - central monitoring: a collector in a spoke pushes metrics to the hub;
+  - secrets: External Secrets in a spoke reads from OpenBao on the hub, which exports it like any other service.
 - [ ] A getting-started guide: two clusters connected by following it, nothing else.
 
 Each kind ships with its example, end-to-end test and reference page, as [AGENTS.md](../../AGENTS.md) asks.
 
+### The secrets demo
+
+`ExternalSecret → External Secrets → local gateway → hub gateway → OpenBao`
+
+- The hub needs an `XCluster`, since it exports. Its two OpenBao routes stay apart: this one, and certificate renewal, which must not depend on it.
+- `allowedClusters` only opens the network path. OpenBao still authenticates the caller, with the ServiceAccount's token and the cluster's public keys, so
+  the hub never calls the spoke; its policy limits each cluster to its own secrets.
+- **Proof:** the Secret appears in the spoke; an unlisted cluster is refused by the gateway; a listed cluster is refused another cluster's secret by OpenBao;
+  with the hub off, the Secret already synced stays.
+
 ## Open questions
 
-1. The caller check: OPA, Authorino, or another gateway? Blocks phase 2.
-2. The end-to-end tests need three clusters; `make e2e` has one today. Several local clusters on one runner, or one cluster playing several roles?
-3. What serves the fleet file: a stock static server, or something the hub already runs?
-4. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
+1. `Ingress` as well as `HTTPRoute` in v0.1.0? The way in is proven for both; the way out to a peer is untested on either.
+2. The caller check needs a plugin in Traefik's install configuration: which install steps to document, k3s's bundled Traefik first? Blocks phase 2. More
+   mature options are in [ADR-004](../adr/004-caller-check.md).
+3. The end-to-end tests need three clusters; `make e2e` has one today. Several local clusters on one runner, or one cluster playing several roles?
+4. What serves the fleet file: a stock static server, or something the hub already runs?
+5. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
+   listener for pods?
+6. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
