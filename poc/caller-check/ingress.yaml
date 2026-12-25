@@ -1,8 +1,14 @@
 # The same service through a standard Ingress, and an ordinary public Ingress on the same Traefik that asks for no certificate.
 apiVersion: traefik.io/v1alpha1
 kind: TLSOption
-metadata: {name: fleet, namespace: demo}
-spec: {clientAuth: {secretNames: [fleet-ca], clientAuthType: RequireAndVerifyClientCert}}
+metadata:
+  name: fleet
+  namespace: demo
+spec:
+  clientAuth:
+    secretNames:
+      - fleet-ca
+    clientAuthType: RequireAndVerifyClientCert
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -15,23 +21,46 @@ metadata:
     traefik.ingress.kubernetes.io/router.middlewares: demo-allow-a@kubernetescrd,demo-team@kubernetescrd
 spec:
   ingressClassName: traefik
-  tls: [{hosts: [ing.demo.gpu.wxops.internal], secretName: gateway-tls}]
+  tls:
+    - hosts:
+        - ing.demo.gpu.wxops.internal
+      secretName: gateway-tls
   rules:
     - host: ing.demo.gpu.wxops.internal
-      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: whoami, port: {number: 80}}}}]}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: public
   namespace: demo
-  annotations: {traefik.ingress.kubernetes.io/router.entrypoints: websecure}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: traefik
-  tls: [{hosts: [public.example.test], secretName: gateway-tls}]
+  tls:
+    - hosts:
+        - public.example.test
+      secretName: gateway-tls
   rules:
     - host: public.example.test
-      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: whoami, port: {number: 80}}}}]}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80
 ---
 # The gateway's own name, with the same TLS options: lets one SNI serve every exported Host.
 apiVersion: networking.k8s.io/v1
@@ -45,7 +74,18 @@ metadata:
     traefik.ingress.kubernetes.io/router.middlewares: demo-allow-nobody@kubernetescrd
 spec:
   ingressClassName: traefik
-  tls: [{hosts: [gw.demo.gpu.wxops.internal], secretName: gateway-tls}]
+  tls:
+    - hosts:
+        - gw.demo.gpu.wxops.internal
+      secretName: gateway-tls
   rules:
     - host: gw.demo.gpu.wxops.internal
-      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: whoami, port: {number: 80}}}}]}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80

@@ -1,85 +1,183 @@
 # Cluster a, the caller. PEER_IP and PEER_PORT: the gateway of gpu. DNS_IMAGE: the CoreDNS image kind already has.
 apiVersion: v1
 kind: Service
-metadata: {name: egress, namespace: traefik}
-spec: {selector: {app.kubernetes.io/name: traefik}, ports: [{name: http, port: 80, targetPort: 8000}]}
+metadata:
+  name: egress
+  namespace: traefik
+spec:
+  selector:
+    app.kubernetes.io/name: traefik
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
-metadata: {name: fleet, namespace: traefik}
+metadata:
+  name: fleet
+  namespace: traefik
 spec:
   gatewayClassName: traefik
   tls:
-    backend: {clientCertificateRef: {name: cluster-tls}}
-    frontend: {default: {validation: {caCertificateRefs: [{group: "", kind: ConfigMap, name: fleet-ca}]}}}
+    backend:
+      clientCertificateRef:
+        name: cluster-tls
+    frontend:
+      default:
+        validation:
+          caCertificateRefs:
+            - group: ''
+              kind: ConfigMap
+              name: fleet-ca
   listeners:
-    - {name: egress, protocol: HTTP, port: 8000, allowedRoutes: {namespaces: {from: Same}}}
+    - name: egress
+      protocol: HTTP
+      port: 8000
+      allowedRoutes:
+        namespaces:
+          from: Same
     - name: ingress
       protocol: HTTPS
       port: 8443
-      tls: {mode: Terminate, certificateRefs: [{name: gateway-tls}]}
-      allowedRoutes: {namespaces: {from: All}}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: All
 ---
 # One peer: its address, how to trust it, and one route for everything it exports.
 apiVersion: v1
 kind: Service
-metadata: {name: peer-gpu, namespace: traefik}
-spec: {ports: [{name: https, port: 443}]}
+metadata:
+  name: peer-gpu
+  namespace: traefik
+spec:
+  ports:
+    - name: https
+      port: 443
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
-metadata: {name: peer-gpu, namespace: traefik, labels: {kubernetes.io/service-name: peer-gpu}}
+metadata:
+  name: peer-gpu
+  namespace: traefik
+  labels:
+    kubernetes.io/service-name: peer-gpu
 addressType: IPv4
-ports: [{name: https, port: PEER_PORT, protocol: TCP}]
-endpoints: [{addresses: [PEER_IP], conditions: {ready: true}}]
+ports:
+  - name: https
+    port: PEER_PORT
+    protocol: TCP
+endpoints:
+  - addresses:
+      - PEER_IP
+    conditions:
+      ready: true
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: BackendTLSPolicy
-metadata: {name: peer-gpu, namespace: traefik}
+metadata:
+  name: peer-gpu
+  namespace: traefik
 spec:
-  targetRefs: [{group: "", kind: Service, name: peer-gpu}]
-  validation: {hostname: gw.gpu.wxops.internal, caCertificateRefs: [{group: "", kind: ConfigMap, name: fleet-ca}]}
+  targetRefs:
+    - group: ''
+      kind: Service
+      name: peer-gpu
+  validation:
+    hostname: gw.gpu.wxops.internal
+    caCertificateRefs:
+      - group: ''
+        kind: ConfigMap
+        name: fleet-ca
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {name: peer-gpu, namespace: traefik}
+metadata:
+  name: peer-gpu
+  namespace: traefik
 spec:
-  parentRefs: [{name: fleet, sectionName: egress}]
-  hostnames: ["*.gpu.wxops.internal"]
-  rules: [{backendRefs: [{name: peer-gpu, port: 443}]}]
+  parentRefs:
+    - name: fleet
+      sectionName: egress
+  hostnames:
+    - '*.gpu.wxops.internal'
+  rules:
+    - backendRefs:
+        - name: peer-gpu
+          port: 443
 ---
 # The same address, expected to prove another name: the certificate must not be accepted.
 apiVersion: v1
 kind: Service
-metadata: {name: peer-impostor, namespace: traefik}
-spec: {ports: [{name: https, port: 443}]}
+metadata:
+  name: peer-impostor
+  namespace: traefik
+spec:
+  ports:
+    - name: https
+      port: 443
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
-metadata: {name: peer-impostor, namespace: traefik, labels: {kubernetes.io/service-name: peer-impostor}}
+metadata:
+  name: peer-impostor
+  namespace: traefik
+  labels:
+    kubernetes.io/service-name: peer-impostor
 addressType: IPv4
-ports: [{name: https, port: PEER_PORT, protocol: TCP}]
-endpoints: [{addresses: [PEER_IP], conditions: {ready: true}}]
+ports:
+  - name: https
+    port: PEER_PORT
+    protocol: TCP
+endpoints:
+  - addresses:
+      - PEER_IP
+    conditions:
+      ready: true
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: BackendTLSPolicy
-metadata: {name: peer-impostor, namespace: traefik}
+metadata:
+  name: peer-impostor
+  namespace: traefik
 spec:
-  targetRefs: [{group: "", kind: Service, name: peer-impostor}]
-  validation: {hostname: gw.bank.wxops.internal, caCertificateRefs: [{group: "", kind: ConfigMap, name: fleet-ca}]}
+  targetRefs:
+    - group: ''
+      kind: Service
+      name: peer-impostor
+  validation:
+    hostname: gw.bank.wxops.internal
+    caCertificateRefs:
+      - group: ''
+        kind: ConfigMap
+        name: fleet-ca
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {name: peer-impostor, namespace: traefik}
+metadata:
+  name: peer-impostor
+  namespace: traefik
 spec:
-  parentRefs: [{name: fleet, sectionName: egress}]
-  hostnames: ["*.bank.wxops.internal"]
-  rules: [{backendRefs: [{name: peer-impostor, port: 443}]}]
+  parentRefs:
+    - name: fleet
+      sectionName: egress
+  hostnames:
+    - '*.bank.wxops.internal'
+  rules:
+    - backendRefs:
+        - name: peer-impostor
+          port: 443
 ---
 # The fleet's names: every one leads to this cluster's own gateway.
 apiVersion: v1
 kind: ConfigMap
-metadata: {name: fleet-dns, namespace: traefik}
+metadata:
+  name: fleet-dns
+  namespace: traefik
 data:
   Corefile: |
     wxops.internal:53 {
@@ -94,24 +192,58 @@ data:
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: fleet-dns, namespace: traefik}
+metadata:
+  name: fleet-dns
+  namespace: traefik
 spec:
-  selector: {matchLabels: {app: fleet-dns}}
+  selector:
+    matchLabels:
+      app: fleet-dns
   template:
-    metadata: {labels: {app: fleet-dns}}
+    metadata:
+      labels:
+        app: fleet-dns
     spec:
-      containers: [{name: coredns, image: DNS_IMAGE, args: [-conf, /etc/coredns/Corefile], volumeMounts: [{name: c, mountPath: /etc/coredns}]}]
-      volumes: [{name: c, configMap: {name: fleet-dns}}]
+      containers:
+        - name: coredns
+          image: DNS_IMAGE
+          args:
+            - -conf
+            - /etc/coredns/Corefile
+          volumeMounts:
+            - name: c
+              mountPath: /etc/coredns
+      volumes:
+        - name: c
+          configMap:
+            name: fleet-dns
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: fleet-dns, namespace: traefik}
-spec: {selector: {app: fleet-dns}, ports: [{name: udp, port: 53, protocol: UDP}, {name: tcp, port: 53, protocol: TCP}]}
+metadata:
+  name: fleet-dns
+  namespace: traefik
+spec:
+  selector:
+    app: fleet-dns
+  ports:
+    - name: udp
+      port: 53
+      protocol: UDP
+    - name: tcp
+      port: 53
+      protocol: TCP
 ---
 # The application: it knows a name, and nothing about certificates.
 apiVersion: v1
 kind: Pod
-metadata: {name: app, namespace: demo}
+metadata:
+  name: app
+  namespace: demo
 spec:
   containers:
-    - {name: curl, image: "curlimages/curl:8.11.1", command: [sleep, infinity]}
+    - name: curl
+      image: curlimages/curl:8.11.1
+      command:
+        - sleep
+        - infinity

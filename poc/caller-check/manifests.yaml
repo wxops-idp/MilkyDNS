@@ -1,79 +1,161 @@
 # The gateway of cluster "gpu", and three routes: whoami allows cluster a, private allows nobody, broken names a middleware that does not exist.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
-metadata: {name: fleet, namespace: traefik}
+metadata:
+  name: fleet
+  namespace: traefik
 spec:
   gatewayClassName: traefik
   tls:
     frontend:
       default:
         validation:
-          caCertificateRefs: [{group: "", kind: ConfigMap, name: fleet-ca}]
+          caCertificateRefs:
+            - group: ''
+              kind: ConfigMap
+              name: fleet-ca
   listeners:
     - name: fleet
       protocol: HTTPS
       port: 8443
-      tls: {mode: Terminate, certificateRefs: [{name: gateway-tls}]}
-      allowedRoutes: {namespaces: {from: All}}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: gateway-tls
+      allowedRoutes:
+        namespaces:
+          from: All
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: whoami, namespace: demo}
+metadata:
+  name: whoami
+  namespace: demo
 spec:
-  selector: {matchLabels: {app: whoami}}
+  selector:
+    matchLabels:
+      app: whoami
   template:
-    metadata: {labels: {app: whoami}}
+    metadata:
+      labels:
+        app: whoami
     spec:
-      containers: [{name: whoami, image: "traefik/whoami:v1.11", ports: [{containerPort: 80}]}]
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11
+          ports:
+            - containerPort: 80
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: whoami, namespace: demo}
-spec: {selector: {app: whoami}, ports: [{port: 80}]}
+metadata:
+  name: whoami
+  namespace: demo
+spec:
+  selector:
+    app: whoami
+  ports:
+    - port: 80
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
-metadata: {name: allow-a, namespace: demo}
-spec: {plugin: {callercheck: {trustDomain: wxops.internal, allowedClusters: [a]}}}
+metadata:
+  name: allow-a
+  namespace: demo
+spec:
+  plugin:
+    callercheck:
+      trustDomain: wxops.internal
+      allowedClusters:
+        - a
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
-metadata: {name: allow-nobody, namespace: demo}
-spec: {plugin: {callercheck: {trustDomain: wxops.internal}}}
+metadata:
+  name: allow-nobody
+  namespace: demo
+spec:
+  plugin:
+    callercheck:
+      trustDomain: wxops.internal
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
-metadata: {name: team, namespace: demo}
-spec: {headers: {customResponseHeaders: {X-Team-Middleware: ran}}}
+metadata:
+  name: team
+  namespace: demo
+spec:
+  headers:
+    customResponseHeaders:
+      X-Team-Middleware: ran
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {name: whoami, namespace: demo}
+metadata:
+  name: whoami
+  namespace: demo
 spec:
-  parentRefs: [{name: fleet, namespace: traefik}]
-  hostnames: [whoami.demo.gpu.wxops.internal]
+  parentRefs:
+    - name: fleet
+      namespace: traefik
+  hostnames:
+    - whoami.demo.gpu.wxops.internal
   rules:
     - filters:
-        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: allow-a}}
-        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: team}}
-      backendRefs: [{name: whoami, port: 80}]
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: allow-a
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: team
+      backendRefs:
+        - name: whoami
+          port: 80
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {name: private, namespace: demo}
+metadata:
+  name: private
+  namespace: demo
 spec:
-  parentRefs: [{name: fleet, namespace: traefik}]
-  hostnames: [private.demo.gpu.wxops.internal]
+  parentRefs:
+    - name: fleet
+      namespace: traefik
+  hostnames:
+    - private.demo.gpu.wxops.internal
   rules:
-    - filters: [{type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: allow-nobody}}]
-      backendRefs: [{name: whoami, port: 80}]
+    - filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: allow-nobody
+      backendRefs:
+        - name: whoami
+          port: 80
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
-metadata: {name: broken, namespace: demo}
+metadata:
+  name: broken
+  namespace: demo
 spec:
-  parentRefs: [{name: fleet, namespace: traefik}]
-  hostnames: [broken.demo.gpu.wxops.internal]
+  parentRefs:
+    - name: fleet
+      namespace: traefik
+  hostnames:
+    - broken.demo.gpu.wxops.internal
   rules:
-    - filters: [{type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: missing}}]
-      backendRefs: [{name: whoami, port: 80}]
+    - filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: missing
+      backendRefs:
+        - name: whoami
+          port: 80

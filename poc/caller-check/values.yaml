@@ -1,7 +1,12 @@
 # Traefik as MilkyDNS needs it; the plugin's files are added with --set-file.
-providers: {kubernetesGateway: {enabled: true}}
-gateway: {enabled: false}
-service: {spec: {type: NodePort}}
+providers:
+  kubernetesGateway:
+    enabled: true
+gateway:
+  enabled: false
+service:
+  spec:
+    type: NodePort
 experimental:
   abortOnPluginFailure: true
   localPlugins:

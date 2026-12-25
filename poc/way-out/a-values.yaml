@@ -1,5 +1,13 @@
 # Cluster a: the plain listener is not in the chart's Service, so it has no way in from outside the cluster.
-providers: {kubernetesGateway: {enabled: true}}
-gateway: {enabled: false}
-service: {spec: {type: NodePort}}
-ports: {web: {expose: {default: false}}}
+providers:
+  kubernetesGateway:
+    enabled: true
+gateway:
+  enabled: false
+service:
+  spec:
+    type: NodePort
+ports:
+  web:
+    expose:
+      default: false
