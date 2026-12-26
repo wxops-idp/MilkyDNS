@@ -78,7 +78,8 @@ spec:
   hub:
     host: fleet.wxops.internal
     address: 198.51.100.10           # needed before any fleet name resolves
-  gatewayClassName: traefik
+  routes: GatewayAPI                 # or Ingress
+  className: traefik                 # the GatewayClass or the IngressClass
 ```
 
 - **Creates, in this cluster:** the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route per
@@ -145,7 +146,7 @@ is allowed and delivers.
 | Component | Hub | Spoke | What it gives us | What it costs |
 |---|---|---|---|---|
 | [Crossplane](https://www.crossplane.io) v2.5 | ✓ | ✓ | the kinds, their lifecycle, the reconcile loop; creates plain Kubernetes objects with no provider | an install on every cluster, and a ClusterRole to review |
-| [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | ✓ | ✓ | the only door between clusters; mTLS in and out | cannot authorise by certificate name on its own |
+| [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | ✓ | ✓ | the only door between clusters; mTLS in and out | cannot authorise by certificate name on its own; `Ingress` works too, with Traefik's annotations |
 | [CoreDNS](https://coredns.io), our own small one | – | ✓ | fleet names, apart from the cluster's DNS | one forward in the cluster's DNS, different per distribution |
 | The caller check, our Traefik plugin | – | ✓ | enforces `allowedClusters` on every request ([ADR-004](adr/004-caller-check.md)) | a change to Traefik's own configuration; plugins are experimental in Traefik |
 

@@ -1,0 +1,33 @@
+# What Crossplane needs to compose MilkyDNS's kinds, aggregated into Crossplane's own role, never cluster-admin. Crossplane's role already covers
+# Services, ConfigMaps, Deployments and Secrets. A new kind of object a function composes is added here, in review.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: wxops:crossplane:milkydns
+  labels:
+    rbac.crossplane.io/aggregate-to-crossplane: "true"
+rules:
+  # Gateway API: the fleet's gateway, the route of an export and of a peer, and how a peer is trusted.
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "backendtlspolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # The same routes through Ingress, and the NetworkPolicy that lets only the gateway reach an exported service.
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Where a peer's gateway is.
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # The caller check; with Ingress, also the certificates in and out. Grants nothing until Traefik is installed.
+  - apiGroups: ["traefik.io"]
+    resources: ["middlewares", "tlsoptions", "serverstransports"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # The one admission policy that guards the fleet's gateway. Kubernetes cannot limit `create` by name; every other write is.
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["validatingadmissionpolicies", "validatingadmissionpolicybindings"]
+    verbs: ["get", "list", "watch", "create"]
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["validatingadmissionpolicies", "validatingadmissionpolicybindings"]
+    resourceNames: ["milkydns-fleet-gateway"]
+    verbs: ["update", "patch", "delete"]

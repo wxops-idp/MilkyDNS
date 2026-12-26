@@ -18,8 +18,8 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
 - The kinds stay neutral: no field names Traefik. What is specific to a gateway lives in one place in the functions, chosen by the `GatewayClass`.
 - Routes stay standard: `Gateway`, `HTTPRoute`, `BackendTLSPolicy`. A gateway's own objects, such as Traefik's
   `Middleware`, are attached with `ExtensionRef`.
-- Gateway API comes first. `Ingress` is proven for the way in ([ADR-004](004-caller-check.md)), but only through Traefik's annotations, so it does not
-  carry over to another gateway.
+- **Both Gateway API and `Ingress` are supported,** so a cluster keeps what it uses; `XCluster` says which. Gateway API is the default. `Ingress` needs
+  Traefik's annotations, `TLSOption` and `ServersTransport`, so that part does not carry over to another gateway.
 - A team may attach its own middleware to a service it exports. The caller check always runs first, and cannot be removed or reordered.
 - Only middleware of open-source Traefik is relied on. OPA, WAF, JWT and OIDC are among those reserved for Traefik Hub.
 

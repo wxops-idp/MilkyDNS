@@ -31,6 +31,7 @@ Crossplane runs the function again about every minute.
 
 **Fixed for v0.1.0**
 
+- **Gateway API or `Ingress`,** chosen per cluster. Two clusters of one fleet may differ.
 - **Namespace:** everything MilkyDNS creates for itself, its certificate and the fleet CA live in `milkydns-system`. The install manifest creates it, since the
   certificate must be there before the `XCluster`.
 - **The hub's address** is `fleet.<zone>`, whichever cluster is the hub. `fleet` is therefore refused as a cluster name.
@@ -74,17 +75,20 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] [ADR-004](../adr/004-caller-check.md): the caller check is a Traefik plugin — a caller that is not allowed is refused ([proof](../../poc/caller-check/README.md)).
 - [x] The way out — a pod's plain HTTP and gRPC calls reach a peer over mTLS, on two clusters ([proof](../../poc/way-out/README.md)).
 
-**Phase 1 — `XFleet` and `XCluster`, certificates by hand**
+**Phase 1 — `XFleet` and `XCluster`, certificates by hand** ([step by step](#phase-1-step-by-step))
 
-- [ ] Shared Traefik — a public site through Gateway API keeps working when MilkyDNS has its own port, and the conflict is reported when it does not.
-- [ ] `XFleet` serves its file — a client without a fleet certificate is refused.
-- [ ] `XCluster` joins — a pod's plain HTTP call reaches the peer's gateway over mTLS, the service's name still in Host. The same for a gRPC call.
-- [ ] Availability — a peer switched off, one with a wrong certificate, one that refuses ours and one that is back each show the right state and reason.
-- [ ] Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
+- [ ] 1.1 Ground — `make run` gives a control plane with Traefik and a throwaway fleet CA.
+- [ ] 1.2 `XFleet` serves its file — a client without a fleet certificate is refused.
+- [ ] 1.3 `XCluster` joins — it shows the members it pulled, and says why when it cannot: no certificate, no hub, not listed.
+- [ ] 1.4 The way out — a pod's plain HTTP and gRPC calls reach the peer's gateway over mTLS by name, the service's name still in Host; with Gateway API,
+  and the same with `Ingress`.
+- [ ] 1.5 Availability — a peer switched off, one with a wrong certificate, one that refuses ours and one that is back each show the right state and reason.
+- [ ] 1.6 Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
+- [ ] 1.7 Shared Traefik — a public site through Gateway API keeps working when MilkyDNS has its own port, and the conflict is reported when it does not.
 
 **Phase 2 — `XServiceExport`**
 
-- [ ] The end-to-end path — a pod in `a` calls a service in `b` by name; cluster `c`, not allowed, is refused.
+- [ ] The end-to-end path — a pod in `a` calls a service in `b` by name; cluster `c`, not allowed, is refused; with Gateway API, and the same with `Ingress`.
 - [ ] Middleware — a rate limit attached by the team applies, and never runs before the caller check.
 - [ ] Admission — a team's own `HTTPRoute` on the fleet's gateway is refused, and so is a change to a generated object.
 - [ ] Isolation — inside the owning cluster, the pod is reachable only through the gateway and from local callers explicitly allowed.
@@ -109,6 +113,27 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 Each kind ships with its example, end-to-end test and reference page, as [AGENTS.md](../../AGENTS.md) asks.
 
+### Phase 1, step by step
+
+One pull request per step, in this order: each needs the one before, except 1.7. A kind arrives complete: definition, function, unit tests, example, end-to-end
+test and reference page.
+
+| Step | Builds | Settles |
+|---|---|---|
+| 1.1 | `deploy/`: the `milkydns-system` namespace, and [the role](../../deploy/crossplane.yaml) the functions need, aggregated into Crossplane's. A make target for Traefik and test certificates, from `poc/` | what the functions need, and no more |
+| 1.2 | `XFleet` and `fn-fleet`: checks the members, writes the file, runs the file server, opens its route | which static server |
+| 1.3 | `XCluster` and `fn-cluster`, membership only: reads the certificate, pulls the file, writes its status. No route yet | can a function call out with a certificate that Crossplane hands it, and start without one? |
+| 1.4 | In `fn-cluster`: the `Gateway`, our CoreDNS, and four objects per peer, as in [`poc/way-out`](../../poc/way-out/README.md) | the stub domain in the cluster's DNS, by hand and documented |
+| 1.5 | In `fn-cluster`: the call to every peer | telling "refused our certificate" from "not there" |
+| 1.6 | Tests, and what they uncover | does the last accepted list survive in the status? |
+| 1.7 | The port as a field, and a clear message on conflict | Traefik's rule for several `Gateway`s on one port |
+
+**The test set-up.** The control plane of `make run` is the hub and cluster `a` at once. The peer `gpu` is a second kind cluster with only Traefik and the
+manifests of `poc/`: in phase 1 a peer needs a gateway, not MilkyDNS. Phase 2 installs MilkyDNS there too.
+
+**The biggest risk is 1.3.** If a function cannot make that call reliably, clusters need another way to pull: `provider-kubernetes`, or a controller. Both
+change ADR-006, so nothing is built on top of 1.3 before it is proven.
+
 ### The secrets demo
 
 `ExternalSecret → External Secrets → local gateway → hub gateway → OpenBao`
@@ -121,10 +146,10 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 
 ## Open questions
 
-1. `Ingress` as well as `HTTPRoute` in v0.1.0? Both ways are proven with Gateway API; with `Ingress`, only the way in.
+1. With `Ingress`, the way out to a peer is not proven yet: step 1.4 does it first in `poc/way-out`.
 2. The caller check needs a plugin in Traefik's install configuration: which install steps to document, k3s's bundled Traefik first? Blocks phase 2. More
    mature options are in [ADR-004](../adr/004-caller-check.md).
-3. The end-to-end tests need three clusters; `make e2e` has one today. Several local clusters on one runner, or one cluster playing several roles?
+3. Phase 1 tests on two local clusters. Phase 2 needs a third caller that is not allowed: a third cluster, or only its certificate, as in `poc/`?
 4. What serves the fleet file: a stock static server, or something the hub already runs?
 5. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
    listener for pods?
