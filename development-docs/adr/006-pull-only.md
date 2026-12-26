@@ -31,4 +31,4 @@ other (a cluster would have to believe one about another), and a controller of o
   can stay offline ([ADR-007](007-joining-and-certificates.md)); if it lives on the hub, the hub is the most sensitive cluster.
 - The function makes a network call: short timeout, and a fake hub in its tests.
 
-To prove in RFC-001 phase 1: routes survive a hub outage, and a restart of the gateway and of Crossplane during it.
+Proven in `tests/huboff_test.go`: with the hub off, calls, routes and the checks of peers go on, through a restart of the gateway and of Crossplane.

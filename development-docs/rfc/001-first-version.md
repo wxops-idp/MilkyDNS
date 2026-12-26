@@ -83,7 +83,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 1.4 The way out — a pod's plain HTTP and gRPC calls reach the peer's gateway over mTLS by name, the service's name still in Host; with Gateway API,
   and the same with `IngressRoute`.
 - [x] 1.5 Availability — a peer switched off, one with a wrong certificate, one that refuses ours and one that is back each show the right state and reason.
-- [ ] 1.6 Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
+- [x] 1.6 Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
 - [ ] 1.7 Shared Traefik — a public site beside MilkyDNS keeps working, and the one case that conflicts, a public `Gateway` on the same 443, is reported.
 
 **Phase 2 — `XServiceExport`**
