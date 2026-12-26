@@ -37,8 +37,8 @@ Names: `wxops.internal` is the fleet's DNS zone by default, and `clusterset.loca
 |---|---|---|---|
 | Gateway | Traefik ([ADR-003](adr/003-traefik-gateway.md)) | Envoy Gateway, Istio gateway, Cilium Gateway API | planned after v0.1.0: users keep the gateway they have |
 | Caller check | a Traefik plugin ([ADR-004](adr/004-caller-check.md)) | `kyverno-authz`, OPA or Authorino behind `ForwardAuth` | Traefik drops or breaks plugins, or rules need more than a cluster name |
-| Fleet CA | OpenBao PKI | step-ca, SPIRE, a cloud private CA | renewal by certificate does not work, or identity per workload is needed |
-| Certificate renewal | cert-manager | SPIRE agent | the same |
+| Fleet CA | a static root made with `openssl`, and OpenBao under it ([ADR-007](adr/007-joining-and-certificates.md)) | step-ca or a cloud private CA under the same root | OpenBao is more than a team wants to run |
+| Certificate renewal | cert-manager recommended, by hand possible | SPIRE | identity per workload |
 | Fleet names | CoreDNS `template` | CoreDNS `multicluster` with `ServiceImport` | location-free names |
 | Fleet file | a file over mTLS | an OCI artifact, `ClusterProfile`, Open Cluster Management | approvals, history or placement are needed |
 | The path between clusters | our two gateways | Skupper, a mesh, Submariner | NAT, workload identity, or pod IPs are needed |

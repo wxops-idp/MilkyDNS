@@ -38,6 +38,7 @@ SNI names the gateway and `Host` names the service, as MilkyDNS plans.
 | Cluster `a`, allowed, over HTTP/2 and HTTP/1.1 | 200 | plugin |
 | Cluster `b`, a valid certificate but not on the list | 403 | plugin |
 | `b` sends a forged certificate header naming `a` | 403 | plugin: it never reads headers |
+| `a` and `b` signed by an automation CA, itself signed by the fleet CA | 200 and 403, as if signed by hand | Traefik, then plugin |
 | A service with an empty list | 403 for everyone | plugin |
 | No certificate | refused in the TLS handshake | Traefik |
 | The name `a`, signed by another CA | refused in the TLS handshake | Traefik |
@@ -58,7 +59,8 @@ The unit tests add what is hard to stage in a cluster: a certificate with two na
 
 ## Results
 
-2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4, one node: all 21 checks pass, on Traefik's default plugin interpreter and on Yaegi v2.
+2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4, one node: all checks pass on Traefik's default plugin interpreter. They also passed on
+Yaegi v2, before the automation CA was added.
 
 Measured once by hand, not part of `run.sh`:
 

@@ -19,6 +19,8 @@ check "an allowed cluster gets in over HTTP/1.1"            200 a whoami --http1
 check "a cluster that is not allowed is refused"            403 b whoami
 check "no certificate: no connection"                       tls - whoami
 check "the right name from a stranger's CA: no connection"  tls fake-a whoami
+check "signed by the automation CA, under the same root: in"  200 auto-a whoami
+check "the same for a cluster that is not allowed: refused" 403 auto-b whoami
 check "a service that allows nobody refuses everyone"       403 a private
 check "a missing middleware never opens the service"        404 a broken
 check "a name nobody exported is not found"                 404 a nothing

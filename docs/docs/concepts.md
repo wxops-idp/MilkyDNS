@@ -79,7 +79,7 @@ spec:
 
 ## The hub
 
-The hub is the cluster that holds the member list and signs certificates. It is not in the middle of your traffic:
+The hub is the cluster that holds the member list. It is not in the middle of your traffic:
 
 ```mermaid
 flowchart LR
@@ -89,7 +89,7 @@ flowchart LR
 ```
 
 - **Clusters pull; the hub never pushes.** It holds no credential for any cluster.
-- **If the hub is down**, clusters keep calling each other. New members, changes and certificate renewals wait until it is back.
+- **If the hub is down**, clusters keep calling each other. New members and changes wait until it is back.
 
 ## Safe by default
 
@@ -107,7 +107,9 @@ MilkyDNS adds no DNS server, proxy or network of its own. It configures projects
 | [Crossplane](https://www.crossplane.io) | turns the three kinds into configuration, and keeps it that way |
 | [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | the door of each cluster |
 | [CoreDNS](https://coredns.io) | answers the fleet's names |
-| [cert-manager](https://cert-manager.io) and [OpenBao](https://openbao.org) | certificates, and their renewal |
+
+A fleet starts with one certificate authority of your own, and nothing more to install. For certificates that are short-lived and renew themselves, we
+recommend [cert-manager](https://cert-manager.io) with [OpenBao](https://openbao.org).
 
 ## When to choose something else
 

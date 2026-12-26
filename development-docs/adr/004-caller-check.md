@@ -20,7 +20,8 @@ Three layers, all generated from one `XServiceExport`:
 | **Caller check** | every request | **a Traefik plugin** |
 
 The plugin reads the certificate Traefik verified in the TLS handshake, never a header. It lets the request through only when the certificate carries exactly
-one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody.
+one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody. The list holds the `allowedClusters` that are still members of the fleet
+([ADR-007](007-joining-and-certificates.md)).
 
 It is the one exception to "MilkyDNS ships no proxy code" ([ADR-002](002-l7-only.md)): about 60 lines, with no dependency.
 

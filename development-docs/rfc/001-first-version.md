@@ -16,8 +16,8 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 | Kind | Scope | Reads | Creates |
 |---|---|---|---|
 | `XFleet` | Cluster | its own spec | the fleet file, a small static file server, its mTLS route |
-| `XCluster` | Cluster | its own spec; the fleet file, from the hub | the cert-manager `Certificate`; the `Gateway`; CoreDNS; per peer, a route, its backend and TLS policy |
-| `XServiceExport` | Namespaced | its own spec; the cluster's name and zone, from `XCluster` | in its namespace: the `HTTPRoute`, the caller check, the NetworkPolicy |
+| `XCluster` | Cluster | its own spec; its certificate and the fleet CA, from the cluster; the fleet file, from the hub | the `Gateway`; CoreDNS; per peer, a route, its backend and TLS policy |
+| `XServiceExport` | Namespaced | its own spec; the cluster's name, zone and the fleet's members, from `XCluster`'s status | in its namespace: the `HTTPRoute`, the caller check, the NetworkPolicy |
 
 **How `XCluster` reconciles**
 
@@ -33,20 +33,20 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 | the hub is unreachable, or its file is invalid | the function fails the run; every existing route stays |
 | this cluster is no longer listed | peer routes are removed, `Joined=False` |
 | a peer is down | calls to it get a gateway error; only names in that cluster fail |
-| `allowedClusters` is empty | nobody is let in |
+| `allowedClusters` is empty, or the member list was never pulled | nobody is let in |
+| a caller is in `allowedClusters` but no longer in the `XFleet` | it is refused, before its certificate expires |
 | the certificate has expired | `Joined=False`; the administrator joins the cluster again |
 
 **Security invariants**, each one a test name:
 
 - the hub never writes to a cluster
-- fleet data never opens a service to a caller
+- fleet data never opens a service to a caller; it can only close one
 - the outbound listener is not reachable from outside the cluster
 - a valid fleet certificate that is not allowed is refused
 - a certificate header sent by the caller is ignored
 - a cluster cannot obtain a certificate for another cluster's name
 
-**Out of scope:** gateways other than Traefik, location-free names (`clusterset.local`) and failover between clusters, latency ranking, raw TCP, clusters behind NAT that must export,
-identity per workload, configuring OpenBao from Crossplane.
+**Out of scope:** gateways other than Traefik, location-free names (`clusterset.local`) and failover between clusters, latency ranking, raw TCP, clusters behind NAT that must export, identity per workload, installing cert-manager or OpenBao (recommended, ADR-007).
 
 ## Rollout
 
@@ -73,10 +73,13 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [ ] Middleware — a rate limit attached by the team applies, and never runs before the caller check.
 - [ ] Isolation — inside the owning cluster, the pod is reachable only through the gateway and from local callers explicitly allowed.
 
-**Phase 3 — renewal**
+**Phase 3 — the life of a certificate**
 
-- [ ] cert-manager renews through OpenBao, logging in with the current certificate — several renewals in a row with a certificate that lasts minutes.
+- [ ] Joining — two clusters joined by following the guide, with `openssl` only.
+- [ ] Renewing — a certificate signed again and replaced in the Secret is used without a restart; `XCluster` warns before the old one expires.
 - [ ] Leaving — a removed cluster is refused by its peers before its certificate expires.
+- [ ] Recommended automation — a guide with cert-manager and OpenBao, under the fleet CA: several renewals in a row with a certificate that lasts minutes.
+- [ ] Backup — OpenBao switched off, a certificate signed by hand takes over, and the automation takes it back when it returns.
 
 **Phase 4 — v0.1.0**
 
@@ -94,7 +97,7 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 
 `ExternalSecret → External Secrets → local gateway → hub gateway → OpenBao`
 
-- The hub needs an `XCluster`, since it exports. Its two OpenBao routes stay apart: this one, and certificate renewal, which must not depend on it.
+- The hub needs an `XCluster`, since it exports. OpenBao is here as a service to share, not as part of MilkyDNS.
 - `allowedClusters` only opens the network path. OpenBao still authenticates the caller, with the ServiceAccount's token and the cluster's public keys, so
   the hub never calls the spoke; its policy limits each cluster to its own secrets.
 - **Proof:** the Secret appears in the spoke; an unlisted cluster is refused by the gateway; a listed cluster is refused another cluster's secret by OpenBao;
@@ -110,4 +113,3 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 5. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
    listener for pods?
 6. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
-7. Should an export refuse a cluster that is still in `allowedClusters` but no longer in the `XFleet`? It would make leaving immediate everywhere (ADR-007).

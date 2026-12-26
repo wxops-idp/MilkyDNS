@@ -17,9 +17,6 @@ CNI) needs address planning and makes everything reachable at once. These servic
   the one piece of code in the request path is the caller check ([ADR-004](004-caller-check.md)).
 - What it generates are standard objects, which keep working if MilkyDNS is removed.
 
-One exception, for the fleet itself: the hub's gateway passes TLS through to OpenBao for certificate renewal, because OpenBao must see the client
-certificate.
-
 ## Consequences
 
 - Any CNI and any distribution, and overlapping CIDRs do not matter. The gateways must still be able to reach each other.

@@ -39,7 +39,7 @@ Protocols that need UDP or pod IPs stay in one cluster, or use an L3 tool.
 flowchart LR
     subgraph HUB["Hub: control plane"]
         REG["Fleet file<br/>members and gateways"]
-        CA["OpenBao PKI<br/>fleet CA"]
+        CA["Fleet CA<br/>can be offline"]
     end
 
     subgraph A["Spoke A: caller"]
@@ -84,8 +84,7 @@ that came from another cluster to a third one.
 
 | Where | Component | Role |
 |---|---|---|
-| Hub | OpenBao PKI | The fleet CA: signs each cluster's certificate |
-| Spoke | cert-manager | Keeps the key in the cluster and renews the certificate |
+| Anywhere, even offline | The fleet CA | Signs each cluster's certificate, by hand or automatically ([ADR-007](adr/007-joining-and-certificates.md)) |
 | Hub | Traefik, Gateway API | One address on `:443`; requires client certificates |
 | Hub | Fleet file | Which clusters exist, and at which gateway address ([decision 2](#decision-2-how-do-spokes-learn-their-peers)) |
 | Spoke | Cluster DNS hook | One stub: the fleet zone goes to the spoke's CoreDNS |
@@ -122,7 +121,7 @@ name follows, with failover.
 | Choice | Gives | Costs |
 |---|---|---|
 | L7 gateways, no overlay | any CNI, cloud and CIDR; one port; a small blast radius | no UDP, no pod IPs across clusters, nothing for gossip or replication that dials pods; two gateway hops |
-| A central hub | one place for membership, exports and the CA | joins, changes and new certificates stop when the hub is down; the hub is a target worth attacking |
+| A central hub | one place for membership, exports and the CA | joins and changes stop when the hub is down; the hub is a target worth attacking |
 | One shared fleet CA | simple: one root to trust | a stolen root is the whole fleet. Rotation needs an overlap period with both roots; issuance must stop spoke A from getting spoke B's name |
 | Traefik | already in k3s; Gateway API; client certificates in and out | no authorisation by certificate name in the open-source version ([below](#authorisation)) |
 | NetworkPolicy isolation | the gateway cannot be bypassed | only where the CNI enforces it; a default-deny also cuts callers inside the cluster unless they are allowed |
@@ -176,7 +175,7 @@ one. **Proposed: such a spoke only consumes in the first version;** if it must a
 |---|---|---|
 | **MCS API** | the standard `ServiceExport` and `ServiceImport`; needs an implementation | **Use** as the contract for the location-free name |
 | **CoreDNS** | DNS server | **Use.** `template`, `multicluster` and DNS over HTTPS with client certificates are built in *(source)* |
-| **cert-manager** | certificates | **Use**, with `csi-driver-spiffe` for workloads that hold their own |
+| **cert-manager** | certificates | **Recommended**, with OpenBao: renews the cluster's certificate; and `csi-driver-spiffe` for workloads that hold their own |
 | **Gateway API, Traefik** | the edge | **Use.** Traefik first, other gateways once v0.1.0 works ([ADR-003](adr/003-traefik-gateway.md)) |
 | **k8gb** | DNS-based global balancing: round robin, weighted, failover, GeoIP | **Beside** it: users reaching the nearest cluster |
 | **Kuadrant** | DNS, TLS, auth and rate-limit policies on Gateway API; for Istio and Envoy Gateway | **Learn from** its policy model. Not usable with Traefik as is; Authorino may be |
