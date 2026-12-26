@@ -1,0 +1,146 @@
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: xfleets.wxops.cloud
+spec:
+  group: wxops.cloud
+  scope: Cluster
+  names:
+    kind: XFleet
+    plural: xfleets
+    categories: [wxops]
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - {name: Zone, type: string, jsonPath: .spec.zone}
+        - {name: Clusters, type: integer, jsonPath: .status.clusterCount}
+        - {name: Revision, type: string, jsonPath: .status.revision}
+        - {name: Ready, type: boolean, jsonPath: .status.ready}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [zone, trustDomain, clusters, gatewayServiceRef]
+              description: >-
+                The clusters that belong together. The hub, the cluster that holds it, serves the list to them at fleet.<zone>; it never writes to them. The
+                hub's certificate is the Secret milkydns-cluster-tls, and the fleet CA the ConfigMap milkydns-fleet-ca, both in milkydns-system.
+              properties:
+                zone:
+                  type: string
+                  maxLength: 100
+                  pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: "every name of the fleet ends with the zone: it cannot change"
+                  description: >-
+                    The DNS zone of the fleet, such as wxops.internal. A service is called <service>.<namespace>.<cluster>.<zone>. Written into: the fleet
+                    file, and the route of fleet.<zone>.
+                trustDomain:
+                  type: string
+                  maxLength: 100
+                  pattern: "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+                  description: >-
+                    The trust domain in every cluster's certificate, spiffe://<trustDomain>/cluster/<name>. Often the same as the zone. Written into: the
+                    fleet file.
+                healthCheck:
+                  type: object
+                  default: {}
+                  description: How the clusters check that they can reach each other.
+                  properties:
+                    timeout:
+                      type: string
+                      default: 2s
+                      pattern: "^([1-9]|10)s$"
+                      description: "How long a cluster waits for a peer's gateway: 1s to 10s. Written into: the fleet file."
+                clusters:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [name]
+                  description: >-
+                    The members. A cluster that is not listed reaches nobody and is let in by nobody. Written into: the fleet file.
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 63
+                        pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+                        x-kubernetes-validations:
+                          - rule: self != 'fleet'
+                            message: "fleet.<zone> is the hub's own name"
+                        description: "The cluster's name: in DNS, in its certificate and in its XCluster. Never give it to another cluster."
+                      gateway:
+                        type: object
+                        required: [address]
+                        description: Where the other clusters reach it, on port 443. Leave it out for a cluster that only calls others.
+                        properties:
+                          address:
+                            type: string
+                            maxLength: 45
+                            x-kubernetes-validations:
+                              - rule: isIP(self)
+                                message: "an IP address, v4 or v6: a hostname is not supported"
+                            description: The IP address of its gateway, v4 or v6.
+                routes:
+                  type: string
+                  default: GatewayAPI
+                  enum: [GatewayAPI, IngressRoute]
+                  description: >-
+                    How the hub's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. Each cluster
+                    chooses for itself.
+                className:
+                  type: string
+                  default: traefik
+                  maxLength: 63
+                  description: "The hub's GatewayClass. Written into: the Gateway. Not used by IngressRoute."
+                gatewayServiceRef:
+                  type: object
+                  required: [namespace, name]
+                  description: >-
+                    The Service in front of the hub's Traefik, which other clusters reach on port 443. Read for the port behind 443, and for which pods may call
+                    the fleet server.
+                  properties:
+                    namespace:
+                      type: string
+                      maxLength: 63
+                      description: The Service's namespace.
+                    name:
+                      type: string
+                      maxLength: 63
+                      description: The Service's name.
+                server:
+                  type: object
+                  default: {}
+                  description: The small server that serves the fleet file.
+                  properties:
+                    image:
+                      type: string
+                      maxLength: 500
+                      description: >-
+                        Its image, if it comes from a private registry. The default is the one released with this version of MilkyDNS. Written into: the Deployment.
+            status:
+              type: object
+              properties:
+                ready:
+                  type: boolean
+                  description: The hub serves the current list.
+                message:
+                  type: string
+                  description: What is missing, when it is not ready.
+                clusterCount:
+                  type: integer
+                  description: How many clusters are listed.
+                revision:
+                  type: string
+                  description: Identifies the content of the list. Each XCluster shows the revision it applied.
+                host:
+                  type: string
+                  description: "The name the list is served at: spec.hub.host of every XCluster."

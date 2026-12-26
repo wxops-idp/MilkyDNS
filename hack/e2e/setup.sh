@@ -26,6 +26,9 @@ hub() {
   $k -n milkydns-system create secret generic milkydns-cluster-tls --type=kubernetes.io/tls --from-file=tls.crt="$OUT/certs/a.crt" --from-file=tls.key="$OUT/certs/a.key" \
     --dry-run=client -o yaml | $k apply -f -
   $k -n milkydns-system create configmap milkydns-fleet-ca --from-file=ca.crt="$OUT/certs/fleet.crt" --dry-run=client -o yaml | $k apply -f -
+  # The fleet server's image, under the name fn-fleet uses, so that nothing is pulled.
+  local image; image=$(sed -n 's/^\timage *= "\(.*\)"$/\1/p' functions/fn-fleet/fleet.go)
+  docker build -q -t "$image" images/fleet-server; kind load docker-image "$image" --name "$HUB"
   traefik hub -f hack/e2e/hub-values.yaml
 }
 gpu() {

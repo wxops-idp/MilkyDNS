@@ -19,7 +19,8 @@ REGISTRY_CONTAINER ?= crossplane-$(PROJECT)-registry
 GO_FUNCTIONS  := $(patsubst %/,%,$(dir $(wildcard functions/*/go.mod)))
 PY_FUNCTIONS  := $(patsubst %/,%,$(dir $(wildcard functions/*/pyproject.toml)))
 KCL_FUNCTIONS := $(patsubst %/,%,$(dir $(wildcard functions/*/kcl.mod)))
-GO_MODULES    := $(GO_FUNCTIONS) $(patsubst %/,%,$(dir $(wildcard tests/go.mod)))
+GO_IMAGES     := $(patsubst %/,%,$(dir $(wildcard images/*/go.mod)))
+GO_MODULES    := $(GO_FUNCTIONS) $(GO_IMAGES) $(patsubst %/,%,$(dir $(wildcard tests/go.mod)))
 DEFINITIONS   := $(wildcard apis/*/definition.yaml)
 # Python functions: one virtualenv for all of them, with each function's dependencies and the tools (pytest, coverage, ruff, pip-audit).
 PYTHON ?= python3
@@ -55,8 +56,8 @@ venv: ## the Python functions' virtualenv in $(VENV): their dependencies (the bi
 			print("\n".join(os.path.normpath(os.path.join(d, x.split("file:", 1)[1])) if "@ file:" in x else x for x in deps))' $$d \
 			> $(VENV)/$$(basename $$d).txt && $(VENV)/bin/pip install -q -r $(VENV)/$$(basename $$d).txt || exit 1; done
 
-test: ## unit tests of every function: go test, pytest (tests/ in each Python function), kcl test (*_test.k)
-	@for d in $(GO_FUNCTIONS); do (cd $$d && go test ./...) || exit 1; done
+test: ## unit tests of every function and image: go test, pytest (tests/ in each Python function), kcl test (*_test.k)
+	@for d in $(GO_FUNCTIONS) $(GO_IMAGES); do (cd $$d && go test ./...) || exit 1; done
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do echo "$$d"; \
 		(cd $$d && PYTHONPATH=. $(CURDIR)/$(VENV)/bin/python -m pytest -q -p no:cacheprovider tests) || exit 1; done; fi
 	@for d in $(KCL_FUNCTIONS); do echo "$$d"; (cd $$d && kcl test ./...) || exit 1; done
@@ -75,7 +76,7 @@ vuln: ## known vulnerabilities: govulncheck on every Go module (the code paths c
 
 coverage: ## unit tests with coverage of the Go and Python functions, per function and in total; writes _output/coverage/ and a shields.io badge
 	@rm -rf _output/coverage && mkdir -p _output/coverage && : > _output/coverage/summary.txt
-	@for d in $(GO_FUNCTIONS); do n=$$(basename $$d); \
+	@for d in $(GO_FUNCTIONS) $(GO_IMAGES); do n=$$(basename $$d); \
 		(cd $$d && go test -coverprofile=$(CURDIR)/_output/coverage/$$n.out ./... >/dev/null) || exit 1; \
 		awk -v n=$$n 'FNR == 1 { next } { t += $$2; if ($$3 > 0) c += $$2 } END { print n, c + 0, t + 0 }' _output/coverage/$$n.out >> _output/coverage/summary.txt; done
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do n=$$(basename $$d); \

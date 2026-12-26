@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "revision": "9acb8a48a3d1",
+  "zone": "wxops.internal",
+  "trustDomain": "wxops.internal",
+  "healthCheck": {
+    "timeout": "2s"
+  },
+  "clusters": [
+    {
+      "name": "a"
+    },
+    {
+      "name": "gpu",
+      "address": "203.0.113.20"
+    }
+  ]
+}

@@ -44,6 +44,14 @@ jobs:
         run: make lint
       - name: No known vulnerability in the code paths called
         run: make vuln
+      - name: Build the fleet server's image
+        run: docker build -t fleet-server images/fleet-server
+      - name: No known vulnerability in the fleet server's image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: fleet-server
+          severity: HIGH,CRITICAL
+          exit-code: "1"
 
   test:
     runs-on: ubuntu-latest

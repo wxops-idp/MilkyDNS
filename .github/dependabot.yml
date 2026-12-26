@@ -1,0 +1,12 @@
+# Proposes updates every week, so that a fixed vulnerability in Go or a dependency does not wait for someone to notice.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /images/fleet-server
+    schedule: {interval: weekly}
+  - package-ecosystem: gomod
+    directories: ["/functions/*", "/images/*", "/tests"]
+    schedule: {interval: weekly}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}

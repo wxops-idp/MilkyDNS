@@ -1,13 +1,24 @@
 //go:build e2e
 
-// Helpers for the end-to-end tests, which run against the control plane of `make run`.
+// Helpers for the end-to-end tests, which run against the control plane of `make run`, after `make e2e-setup`.
 package tests
 
 import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"net"
+	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+// setup is where `make e2e-setup` leaves the certificates, the peer's kubeconfig and both addresses.
+const setup = "../_output/e2e"
 
 // kubectl runs kubectl against the current context and fails the test on an error.
 func kubectl(t *testing.T, args ...string) string {
@@ -17,4 +28,66 @@ func kubectl(t *testing.T, args ...string) string {
 		t.Fatalf("kubectl %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	return string(out)
+}
+
+// apply applies a manifest to the control plane, and deletes it when the test ends.
+func apply(t *testing.T, manifest string) {
+	t.Helper()
+	pipe := func(args ...string) error {
+		cmd := exec.Command("kubectl", args...)
+		cmd.Stdin = strings.NewReader(manifest)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Logf("kubectl %s: %s", strings.Join(args, " "), out)
+		}
+		return err
+	}
+	if err := pipe("apply", "-f", "-"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pipe("delete", "--ignore-not-found", "--cascade=foreground", "--timeout=60s", "-f", "-") })
+}
+
+// eventually asks until the answer is the one wanted.
+func eventually(t *testing.T, within time.Duration, want string, ask func() string) {
+	t.Helper()
+	got := ""
+	for end := time.Now().Add(within); time.Now().Before(end); time.Sleep(time.Second) {
+		if got = ask(); got == want {
+			return
+		}
+	}
+	t.Fatalf("after %s: got %q, want %q", within, got, want)
+}
+
+func field(t *testing.T, object, path string) func() string {
+	return func() string { t.Helper(); return kubectl(t, "get", object, "-o", "jsonpath={"+path+"}") }
+}
+
+func read(t *testing.T, path ...string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(append([]string{setup}, path...)...))
+	if err != nil {
+		t.Fatalf("make e2e-setup first: %v", err)
+	}
+	return string(b)
+}
+
+// as is an HTTP client with a cluster's certificate, or none for "", that reaches every name at one address.
+func as(t *testing.T, certificate, address string) *http.Client {
+	t.Helper()
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM([]byte(read(t, "certs", "fleet.crt")))
+	c := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	if certificate != "" {
+		pair, err := tls.X509KeyPair([]byte(read(t, "certs", certificate+".crt")), []byte(read(t, "certs", certificate+".key")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Certificates = []tls.Certificate{pair}
+	}
+	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: c, DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(address, "443"))
+		}}}
 }

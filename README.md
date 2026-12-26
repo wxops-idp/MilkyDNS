@@ -19,6 +19,7 @@ MilkyDNS is a [Crossplane](https://www.crossplane.io/) Configuration: every reso
 
 | Kind | What it does |
 |---|---|
+| [`XFleet`](https://wxops-idp.github.io/MilkyDNS/docs/reference/xfleet.html) | Which clusters belong together; the hub serves the list to them |
 
 ## Quick start
 
