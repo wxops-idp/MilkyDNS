@@ -131,6 +131,7 @@ func TestAPublicGatewayOnTheSamePortIsReportedAndCanBeAvoided(t *testing.T) {
 	apply(t, use(xfleet(t, "GatewayAPI")))
 	eventually(t, 90*time.Second, "true", field(t, "xfleet/wxops", ".status.ready"))
 	apply(t, use(strings.Replace(xcluster(t, "a", "GatewayAPI"), read(t, "hub.address"), own, 1)))
+	joinPeer(t)
 	apply(t, app)
 	kubectl(t, "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
 	eventually(t, 2*time.Minute, "True Rendered", reason(t, "a", "RoutesReady"))

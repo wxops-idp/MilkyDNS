@@ -12,8 +12,10 @@ empty    :=
 space    := $(empty) $(empty)
 DEPLOY   := $(wildcard deploy/*.yaml)
 EXTRA_RESOURCES ?= $(if $(DEPLOY),--extra-resources=$(subst $(space),$(comma),$(DEPLOY)))
+# Another local control plane than the default one: its kind cluster has this name.
+CONTROL_PLANE ?=
 # `project run` reuses the local registry container, which keeps serving the index it read first; stopping it makes the CLI start it fresh.
-REGISTRY_CONTAINER ?= crossplane-$(PROJECT)-registry
+REGISTRY_CONTAINER ?= $(or $(CONTROL_PLANE),crossplane-$(PROJECT))-registry
 
 # Functions by language, found by their manifest. tests/ (the end-to-end tests) is a Go module whatever the functions are written in.
 GO_FUNCTIONS  := $(patsubst %/,%,$(dir $(wildcard functions/*/go.mod)))
@@ -40,7 +42,7 @@ build: ## build the functions and the Configuration package into _output/, regen
 
 run: ## build and run on a local kind control plane with Crossplane $(CROSSPLANE_CHART_VERSION), applying deploy/*.yaml
 	-@docker stop $(REGISTRY_CONTAINER) >/dev/null 2>&1
-	crossplane project run --crossplane-version=$(CROSSPLANE_CHART_VERSION) $(EXTRA_RESOURCES)
+	crossplane project run $(if $(CONTROL_PLANE),--control-plane-name=$(CONTROL_PLANE)) --crossplane-version=$(CROSSPLANE_CHART_VERSION) $(EXTRA_RESOURCES)
 
 stop: ## tear the local control plane down
 	crossplane project stop
@@ -105,11 +107,12 @@ crd-check: ## validate each API's CRD (CEL cost included) against the current cl
 		echo "$$d: valid"; done
 	@[ -n "$(DEFINITIONS)" ] || echo "no APIs yet"
 
-e2e-setup: ## after `make run`: Traefik and test certificates on it, a load balancer, and a second kind cluster as the peer (kind, helm, openssl)
+e2e-setup: ## after `make run`: a second control plane, gpu, and on both Traefik, a load balancer and a certificate (kind, helm, openssl)
 	hack/e2e/setup.sh
 
 e2e-clean: ## remove the peer cluster, the load balancers and the test certificates; `make stop` removes the control plane
 	kind delete cluster --name milkydns-gpu
+	-@docker rm -f milkydns-gpu-registry >/dev/null 2>&1
 	hack/e2e/load-balancer.sh stop
 	rm -rf _output/e2e
 

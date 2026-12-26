@@ -58,6 +58,8 @@ kubectl -n milkydns-system create configmap milkydns-fleet-ca --from-file=ca.crt
 
 ## Step 4. List it, and join
 
+Both sides, for two clusters: [`examples/two-clusters`]({{ site.repo_url }}/tree/main/examples/two-clusters).
+
 On the hub, add the cluster to the [`XFleet`](../reference/xfleet.md). In the cluster, create its [`XCluster`](../reference/xcluster.md), then wait:
 
 ```bash

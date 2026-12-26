@@ -36,14 +36,14 @@ func trusts(t *testing.T, ca string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer(t, "-n", "traefik", "patch", "configmap", "fleet-ca", "--type=merge", "-p", string(b))
+	peer(t, "-n", "milkydns-system", "patch", "configmap", "milkydns-fleet-ca", "--type=merge", "-p", string(b))
 }
 
 // proves makes the gateway of gpu present one certificate.
 func proves(t *testing.T, name string) {
 	t.Helper()
 	b64 := func(file string) string { return base64.StdEncoding.EncodeToString([]byte(read(t, "certs", file))) }
-	peer(t, "-n", "traefik", "patch", "secret", "gateway-tls", "--type=merge", "-p", `{"data":{"tls.crt":"`+b64(name+".crt")+`","tls.key":"`+b64(name+".key")+`"}}`)
+	peer(t, "-n", "milkydns-system", "patch", "secret", "milkydns-cluster-tls", "--type=merge", "-p", `{"data":{"tls.crt":"`+b64(name+".crt")+`","tls.key":"`+b64(name+".key")+`"}}`)
 }
 
 func TestShowsWhoCanBeReachedAndWhyNot(t *testing.T) {

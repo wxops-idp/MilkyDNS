@@ -69,6 +69,27 @@ func eventually(t *testing.T, within time.Duration, want string, ask func() stri
 	t.Fatalf("after %s: got %q, want %q", within, got, want)
 }
 
+// joinPeer makes gpu a member, from its own cluster. It stays one: when a test's fleet is gone, it works on with the last list, as it should.
+func joinPeer(t *testing.T) {
+	t.Helper()
+	cmd := exec.Command("kubectl", "--kubeconfig", filepath.Join(setup, "gpu.kubeconfig"), "apply", "-f", "-")
+	cmd.Stdin = strings.NewReader(xcluster(t, "gpu", "GatewayAPI"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s", out)
+	}
+	eventually(t, 3*time.Minute, "True Rendered", func() string { return peerReason(t, "RoutesReady") })
+}
+
+// peerReason is a condition of gpu's XCluster: its status and reason. It makes Crossplane look now.
+func peerReason(t *testing.T, kind string) string {
+	t.Helper()
+	if due("gpu") {
+		peer(t, "annotate", "xcluster", "gpu", "--overwrite", "test/nudge="+time.Now().Format(time.RFC3339Nano))
+	}
+	at := ".status.conditions[?(@.type=='" + kind + "')]"
+	return peer(t, "get", "xcluster", "gpu", "-o", "jsonpath={"+at+".status}{' '}{"+at+".reason}")
+}
+
 // peer runs kubectl against the cluster gpu.
 func peer(t *testing.T, args ...string) string {
 	t.Helper()
@@ -78,7 +99,20 @@ func peer(t *testing.T, args ...string) string {
 // nudge makes Crossplane run an XCluster's function now, where the test is not about how long that takes.
 func nudge(t *testing.T, name string) {
 	t.Helper()
-	kubectl(t, "annotate", "xcluster", name, "--overwrite", "test/nudge="+time.Now().Format(time.RFC3339Nano))
+	if due(name) {
+		kubectl(t, "annotate", "xcluster", name, "--overwrite", "test/nudge="+time.Now().Format(time.RFC3339Nano))
+	}
+}
+
+var nudged = map[string]time.Time{}
+
+// due allows a nudge every few seconds: Crossplane throttles an object that changes more than about once a second for long.
+func due(name string) bool {
+	if time.Since(nudged[name]) < 4*time.Second {
+		return false
+	}
+	nudged[name] = time.Now()
+	return true
 }
 
 func field(t *testing.T, object, path string) func() string {

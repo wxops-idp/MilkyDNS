@@ -58,6 +58,7 @@ func inFleet(t *testing.T, routes string) {
 	apply(t, strings.Replace(xfleet(t, routes, "\n    - name: bank\n      gateway: {address: "+read(t, "gpu.address")+"}"),
 		"- name: a\n", "- name: a\n      gateway: {address: "+read(t, "hub.address")+"}\n", 1))
 	apply(t, xcluster(t, "a", routes))
+	joinPeer(t)
 	apply(t, app)
 	kubectl(t, "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
 	eventually(t, 3*time.Minute, "True Rendered", reason(t, "a", "RoutesReady"))

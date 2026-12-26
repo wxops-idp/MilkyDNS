@@ -1,0 +1,12 @@
+# On the spoke, cluster "gpu": its certificate, the fleet CA and the hub's address are all it needs.
+apiVersion: wxops.cloud/v1alpha1
+kind: XCluster
+metadata:
+  name: gpu
+spec:
+  hub:
+    host: fleet.wxops.internal
+    address: 198.51.100.10
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik

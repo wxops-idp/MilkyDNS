@@ -5,7 +5,9 @@
 | Cluster | Is | Has |
 |---|---|---|
 | `crossplane-milkydns` | the hub, and cluster `a` | Crossplane, MilkyDNS, Traefik |
-| `milkydns-gpu` | the peer `gpu` | Traefik with the caller check, and the services of `poc/`; no MilkyDNS |
+| `milkydns-gpu` | the spoke `gpu` | the same, with the caller check's plugin, and the services of `exports.yaml` |
+
+`exports.yaml` does by hand what an `XServiceExport` will do. No cluster has joined yet: the tests, or you, create the `XFleet` and both `XCluster`s.
 
 To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-locally.md).
 

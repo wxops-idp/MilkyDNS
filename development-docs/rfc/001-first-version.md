@@ -85,6 +85,8 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 1.5 Availability — a peer switched off, one with a wrong certificate, one that refuses ours and one that is back each show the right state and reason.
 - [x] 1.6 Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
 - [x] 1.7 Shared Traefik — a public site beside MilkyDNS keeps working, and the one case that conflicts, a public `Gateway` on the same 443, is reported.
+- [x] 1.8 A real spoke — a cluster that is not the hub joins from its own side, both reach each other, and it finds out by itself when it is taken off the
+  list.
 
 **Phase 2 — `XServiceExport`**
 
@@ -128,8 +130,8 @@ test and reference page.
 | 1.6 | Tests, and what they uncover | does the last accepted list survive in the status? |
 | 1.7 | A clear message on conflict, and the guide | Traefik's rule for several `Gateway`s on one port |
 
-**The test set-up.** The control plane of `make run` is the hub and cluster `a` at once. The peer `gpu` is a second kind cluster with only Traefik and the
-manifests of `poc/`: in phase 1 a peer needs a gateway, not MilkyDNS. Phase 2 installs MilkyDNS there too.
+**The test set-up.** The control plane of `make run` is the hub and cluster `a` at once. The spoke `gpu` is a second control plane, with MilkyDNS and an `XCluster`
+of its own. Only what it exports is made by hand, in `hack/e2e/exports.yaml`: phase 2 replaces that file with `XServiceExport`.
 
 **The biggest risk is 1.3.** If a function cannot make that call reliably, clusters need another way to pull: `provider-kubernetes`, or a controller. Both
 change ADR-006, so nothing is built on top of 1.3 before it is proven.

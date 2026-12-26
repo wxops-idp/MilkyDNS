@@ -26,7 +26,7 @@ make e2e-setup
 | Cluster | Is | Has |
 |---------|----|-----|
 | `crossplane-milkydns` | the hub, and cluster `a` | Crossplane, MilkyDNS, Traefik |
-| `milkydns-gpu` | the peer, cluster `gpu` | Traefik with the caller check, and services to call; no MilkyDNS |
+| `milkydns-gpu` | a spoke, cluster `gpu` | the same, and services to call. Which clusters may call them is set by hand, until `XServiceExport` exists |
 
 > [!NOTE]
 >
@@ -35,12 +35,12 @@ make e2e-setup
 
 ## Step 2. Prepare a terminal
 
-In the repository's folder. Only this terminal talks to the hub; your own context stays as it is.
+In the repository's folder. In this terminal, `kubectl` talks to the hub, and `kubectl --kubeconfig $GPU` to the spoke. Your own context stays as it is.
 
 ```bash
 export KUBECONFIG=$PWD/_output/e2e/hub.kubeconfig
 export E=$PWD/_output/e2e C=$PWD/_output/e2e/certs
-export HUB=$(cat $E/hub.address) PEER=$(cat $E/gpu.address)
+export HUB=$(cat $E/hub.address) PEER=$(cat $E/gpu.address) GPU=$E/gpu.kubeconfig
 echo "hub $HUB, gpu $PEER"
 ```
 
@@ -84,7 +84,9 @@ curl -sS --cacert $C/fleet.crt --resolve fleet.wxops.internal:443:$HUB https://f
 curl -sS --cacert $C/fleet.crt --cert $C/stranger-a.crt --key $C/stranger-a.key --resolve fleet.wxops.internal:443:$HUB https://fleet.wxops.internal/fleet.json || true
 ```
 
-## Step 4. A cluster joins
+## Step 4. The clusters join
+
+The hub's own cluster, `a`:
 
 ```bash
 kubectl apply -f - <<EOF
@@ -105,7 +107,33 @@ kubectl get xcluster
 kubectl get xcluster a -o jsonpath='{range .status.members[*]}{.name} {.address}{"\n"}{end}'
 ```
 
-What it created for the peer, all standard objects:
+The spoke, `gpu`, from its own cluster. The hub's address and its certificate are all it knows:
+
+```bash
+kubectl --kubeconfig $GPU apply -f - <<EOF
+apiVersion: wxops.cloud/v1alpha1
+kind: XCluster
+metadata:
+  name: gpu
+spec:
+  hub:
+    host: fleet.wxops.internal
+    address: $HUB
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik
+EOF
+kubectl --kubeconfig $GPU wait xcluster/gpu --for=condition=RoutesReady --timeout=3m
+kubectl --kubeconfig $GPU get xcluster
+```
+
+The hub holds no credential for the spoke. Look for one:
+
+```bash
+kubectl get secret -A | grep gpu || echo "none"
+```
+
+What `a` created for its peer, all standard objects:
 
 ```bash
 kubectl -n milkydns-system get svc,endpointslice,backendtlspolicy,httproute | grep peer-gpu
@@ -149,15 +177,20 @@ done
 
 ## Step 6. Who can be reached
 
+Each cluster sees for itself, about once a minute. The annotation makes Crossplane look now: until then `a` may still say that the certificate of `gpu` is wrong,
+because it last looked before `gpu` had joined. From `a`, then from `gpu`, expect `Available`:
+
 ```bash
+kubectl annotate xcluster a look=now --overwrite > /dev/null; sleep 5
 kubectl get xcluster a -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
+kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```
 
-Switch the peer off. It takes one to two minutes; the annotation only makes Crossplane look sooner. Expect `gpu Unavailable no connection…`:
+Switch the peer off. By itself, `a` notices within one to two minutes. Expect `gpu Unavailable no connection…`:
 
 ```bash
-kubectl --kubeconfig $E/gpu.kubeconfig -n traefik scale deploy/traefik --replicas=0
-kubectl --kubeconfig $E/gpu.kubeconfig -n traefik wait pod -l app.kubernetes.io/name=traefik --for=delete --timeout=60s
+kubectl --kubeconfig $GPU -n traefik scale deploy/traefik --replicas=0
+kubectl --kubeconfig $GPU -n traefik wait pod -l app.kubernetes.io/name=traefik --for=delete --timeout=60s
 for i in 1 2 3; do kubectl annotate xcluster a look=$i --overwrite > /dev/null; sleep 5; done
 kubectl get xcluster a -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```
@@ -165,8 +198,8 @@ kubectl get xcluster a -o jsonpath='{range .status.peers[*]}{.name} {.state} {.r
 And on again. Expect `gpu Available`:
 
 ```bash
-kubectl --kubeconfig $E/gpu.kubeconfig -n traefik scale deploy/traefik --replicas=1
-kubectl --kubeconfig $E/gpu.kubeconfig -n traefik rollout status deploy/traefik --timeout=60s
+kubectl --kubeconfig $GPU -n traefik scale deploy/traefik --replicas=1
+kubectl --kubeconfig $GPU -n traefik rollout status deploy/traefik --timeout=60s
 sleep 5; kubectl annotate xcluster a look=on --overwrite > /dev/null; sleep 5
 kubectl get xcluster a -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```
@@ -223,7 +256,7 @@ kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.
 
 ## Step 10. Leave the fleet
 
-Take the peer off the list. Its route goes, and a call gets 404:
+Take `gpu` off the list. In `a` its route goes, and a call gets 404:
 
 ```bash
 kubectl patch xfleet wxops --type=json -p '[{"op":"remove","path":"/spec/clusters/1"}]'
@@ -233,11 +266,19 @@ kubectl get xcluster a -o jsonpath='{.status.members[*].name}{"\n"}'
 kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
 ```
 
+Nobody told `gpu`. It pulls the list by itself, and finds that it has left. Expect `False NotListed`:
+
+```bash
+kubectl --kubeconfig $GPU annotate xcluster gpu look=leave --overwrite > /dev/null; sleep 5
+kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{range .status.conditions[?(@.type=="Joined")]}{.status} {.reason}: {.message}{"\n"}{end}'
+```
+
 ## Step 11. Clean up
 
 ```bash
 kubectl delete pod app --grace-period=0 --force
 kubectl delete xcluster a --cascade=foreground
+kubectl --kubeconfig $GPU delete xcluster gpu --cascade=foreground
 kubectl delete xfleet wxops --cascade=foreground
 unset KUBECONFIG
 ```
