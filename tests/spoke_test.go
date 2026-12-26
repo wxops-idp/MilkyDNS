@@ -35,7 +35,10 @@ func TestASeparateClusterJoinsAndBothReachEachOther(t *testing.T) {
 	// Leaving: the hub takes gpu off the list, and gpu finds out by itself.
 	kubectl(t, "patch", "xfleet", "wxops", "--type=json", "-p", `[{"op":"replace","path":"/spec/clusters/1/name","value":"other"}]`)
 	eventually(t, 2*time.Minute, "False NotListed", func() string { return peerReason(t, "Joined") })
-	if got := peer(t, "-n", "milkydns-system", "get", "httproute", "-o", "name"); strings.Contains(got, "peer-") {
-		t.Errorf("gpu still has a way to its former peers: %s", got)
-	}
+	eventually(t, 20*time.Second, "no way to its former peers", func() string {
+		if got := peer(t, "-n", "milkydns-system", "get", "httproute", "-o", "name"); strings.Contains(got, "peer-") {
+			return got
+		}
+		return "no way to its former peers"
+	})
 }

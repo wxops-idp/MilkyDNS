@@ -177,11 +177,11 @@ done
 
 ## Step 6. Who can be reached
 
-Each cluster sees for itself, about once a minute. The annotation makes Crossplane look now: until then `a` may still say that the certificate of `gpu` is wrong,
-because it last looked before `gpu` had joined. From `a`, then from `gpu`, expect `Available`:
+Each cluster sees for itself: about once a minute, and every 15 seconds while a peer is unavailable. `a` first looked before `gpu` had joined, so give it a
+moment. From `a`, then from `gpu`, expect `Available`:
 
 ```bash
-kubectl annotate xcluster a look=now --overwrite > /dev/null; sleep 5
+kubectl wait xcluster/a --for=jsonpath='{.status.peers[?(@.name=="gpu")].state}'=Available --timeout=2m
 kubectl get xcluster a -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```

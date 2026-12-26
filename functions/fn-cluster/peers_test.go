@@ -93,6 +93,23 @@ func TestAPeerThatIsDownIsStillRoutedTo(t *testing.T) {
 	composedObject(t, rsp, "peer-a-httproute")
 }
 
+func TestLooksAgainSoonWhileAPeerIsDown(t *testing.T) {
+	for state, want := range map[string]time.Duration{"up": time.Minute, "down": soon} {
+		fleet := newAuthority(t)
+		crt, key := fleet.sign(gpuID, year)
+		hub := http.NewServeMux()
+		hub.Handle("/fleet.json", serve(`{"version":1,"revision":"r","zone":"wxops.internal","trustDomain":"wxops.internal","healthCheck":{"timeout":"100ms"},
+		  "clusters":[{"name":"gpu"},{"name":"peer","address":"`+map[string]string{"up": "127.0.0.1", "down": "127.0.0.9"}[state]+`"}]}`))
+		s := scene{xr: xcluster, crt: crt, key: key, ca: fleet.pem, port: fleet.gateway(hub, "fleet.wxops.internal", "gw.peer.wxops.internal"), observed: map[string]string{}}
+		for n := range s.run(t).GetDesired().GetResources() {
+			s.observed[n] = ready
+		}
+		if got := s.run(t).GetMeta().GetTtl().AsDuration(); got != want {
+			t.Errorf("a peer that is %s: runs again after %s, want %s", state, got, want)
+		}
+	}
+}
+
 func TestWithABadCertificateNobodyIsCalled(t *testing.T) {
 	s := offline(t, remembering(three))
 	s.crt, s.key = newAuthority(t).sign(gpuID, year)

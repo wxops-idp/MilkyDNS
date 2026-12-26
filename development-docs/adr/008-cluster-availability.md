@@ -23,7 +23,7 @@ Nothing has to be installed in the peer for this.
 | `Unavailable` | it does not; the reason says why: no connection, the peer's certificate, or ours refused |
 | `NoGateway` | it only calls others: nothing to check |
 
-- One failure is not enough: a peer becomes `Unavailable` after two in a row, and is back after one success.
+- One failure is not enough: a peer becomes `Unavailable` after two in a row, and is back after one success. After a failure it looks every 15 seconds.
 - **It is shown, and does not change routes.** Each name lives in one cluster, so there is nowhere else to send the call.
 - The hub sees the whole fleet the same way, with an `XCluster` of its own.
 

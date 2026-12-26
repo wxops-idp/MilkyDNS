@@ -86,8 +86,8 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 		}
 		seen := checkPeers(ctx, s.identity, problem, cluster, f.port, s.file, lastPeers(xc.Status), f.now())
 		status["peers"] = peerStatus(seen)
-		if slices.ContainsFunc(seen, func(p Peer) bool { return p.State == available && p.Failures > 0 }) {
-			rsp.GetMeta().Ttl = durationpb.New(soon) // to know soon whether it was only once
+		if slices.ContainsFunc(seen, func(p Peer) bool { return p.Failures > 0 }) {
+			rsp.GetMeta().Ttl = durationpb.New(soon) // to know soon whether it was only once, or that the peer is back
 		}
 	}
 	if err := f.compose(req, rsp, cluster, *xc.Spec, &s, status); err != nil {

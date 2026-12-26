@@ -133,7 +133,7 @@ func TestAPublicGatewayOnTheSamePortIsReportedAndCanBeAvoided(t *testing.T) {
 	apply(t, use(strings.Replace(xcluster(t, "a", "GatewayAPI"), read(t, "hub.address"), own, 1)))
 	joinPeer(t)
 	apply(t, app)
-	kubectl(t, "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
+	kubectl(t, "-n", "default", "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
 	eventually(t, 2*time.Minute, "True Rendered", reason(t, "a", "RoutesReady"))
 	forwardZone(t, field(t, "xcluster/a", ".status.dnsAddress")())
 	eventually(t, 30*time.Second, "200", func() string { return code(t, "whoami.demo.gpu") })

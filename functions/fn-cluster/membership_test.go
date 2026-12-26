@@ -17,6 +17,10 @@ const (
 	gpuID = "spiffe://wxops.internal/cluster/gpu"
 )
 
+// ready is any object, with everything a ready one can say.
+const ready = `{"apiVersion":"v1","kind":"X","spec":{"clusterIP":"10.96.0.9"},"status":{"conditions":[{"type":"Available","status":"True"},{"type":"Programmed","status":"True"}],
+  "parents":[{"conditions":[{"type":"Accepted","status":"True"}]}]}}`
+
 // fromFleet is the list fn-fleet really writes.
 func fromFleet(t *testing.T) string {
 	t.Helper()
@@ -74,8 +78,7 @@ func TestRunsEveryMinuteOnceAllIsWell(t *testing.T) {
 	s := member(t, fromFleet(t))
 	s.observed = map[string]string{}
 	for n := range s.run(t).GetDesired().GetResources() {
-		s.observed[n] = `{"apiVersion":"v1","kind":"X","spec":{"clusterIP":"10.96.0.9"},"status":{"conditions":[{"type":"Available","status":"True"},{"type":"Programmed","status":"True"}],
-		  "parents":[{"conditions":[{"type":"Accepted","status":"True"}]}]}}`
+		s.observed[n] = ready
 	}
 	rsp := s.run(t)
 	is(t, rsp, "RoutesReady", "Rendered", yes)

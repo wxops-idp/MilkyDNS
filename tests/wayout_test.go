@@ -24,13 +24,13 @@ spec:
 // curl runs in the app's pod and returns what it prints.
 func curl(t *testing.T, args ...string) string {
 	t.Helper()
-	out, _ := exec.Command("kubectl", append([]string{"exec", "app", "--", "curl", "-s", "-m", "10"}, args...)...).Output()
+	out, _ := exec.Command("kubectl", append([]string{"-n", "default", "exec", "app", "--", "curl", "-s", "-m", "10"}, args...)...).Output()
 	return string(out)
 }
 
 func shell(t *testing.T, script string) string {
 	t.Helper()
-	out, _ := exec.Command("kubectl", "exec", "app", "--", "sh", "-c", script).Output()
+	out, _ := exec.Command("kubectl", "-n", "default", "exec", "app", "--", "sh", "-c", script).Output()
 	return strings.ReplaceAll(string(out), "\r", "")
 }
 
@@ -60,7 +60,7 @@ func inFleet(t *testing.T, routes string) {
 	apply(t, xcluster(t, "a", routes))
 	joinPeer(t)
 	apply(t, app)
-	kubectl(t, "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
+	kubectl(t, "-n", "default", "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
 	eventually(t, 3*time.Minute, "True Rendered", reason(t, "a", "RoutesReady"))
 	forwardZone(t, field(t, "xcluster/a", ".status.dnsAddress")())
 	eventually(t, 30*time.Second, "200", func() string { return code(t, "whoami.demo.gpu") })

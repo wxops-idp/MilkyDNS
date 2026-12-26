@@ -105,7 +105,8 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 | `Unavailable` | it does not; the reason says whether nobody answers, the peer's certificate is wrong, or it refuses this cluster's |
 | `NoGateway` | it only calls others |
 
-It says nothing about the services behind the gateway, and it changes no route. An available peer becomes `Unavailable` after two failed calls in a row.
+It says nothing about the services behind the gateway, and it changes no route. An available peer becomes `Unavailable` after two failed calls in a row. It is
+called about once a minute, and every 15 seconds after a failure.
 
 ```bash
 kubectl get xcluster <name> -o jsonpath='{range .status.peers[*]}{.name}{"\t"}{.state}{"\t"}{.reason}{"\n"}{end}'
