@@ -20,7 +20,7 @@ Three layers:
 | **Caller check** | every request | **a Traefik plugin** |
 
 The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
-generates, attach a route to the fleet's gateway, or use a fleet name in an `Ingress`. Without it, a team could publish a service there with no caller check.
+generates, attach a route to the fleet's gateway, or use a fleet name in another route. Without it, a team could publish a service there with no caller check.
 
 The plugin reads the certificate Traefik verified in the TLS handshake, never a header. It lets the request through only when the certificate carries exactly
 one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody. The list holds the `allowedClusters` that are still members of the fleet

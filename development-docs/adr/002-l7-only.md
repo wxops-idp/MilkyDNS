@@ -14,7 +14,8 @@ CNI) needs address planning and makes everything reachable at once. These servic
 - Clusters exchange HTTP/1.1, HTTP/2 and gRPC, over mTLS on `:443`, between their gateways. Nothing else crosses in v0.1.0.
 - The `Host` header names the service; SNI names the target gateway.
 - MilkyDNS configures existing projects through Crossplane functions. It ships no DNS server, proxy, CA, agent or controller of its own;
-  the one piece of code in the request path is the caller check ([ADR-004](004-caller-check.md)).
+  the one piece of code in the request path is the caller check ([ADR-004](004-caller-check.md)), and the hub runs one small file server
+  ([ADR-009](009-fleet-server.md)).
 - What it generates are standard objects, which keep working if MilkyDNS is removed.
 
 ## Consequences

@@ -1,0 +1,9 @@
+# Traefik on the hub: the chart's own ports, behind a LoadBalancer.
+providers:
+  kubernetesGateway:
+    enabled: true
+gateway:
+  enabled: false
+service:
+  spec:
+    type: LoadBalancer

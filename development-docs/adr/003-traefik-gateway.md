@@ -18,8 +18,10 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
 - The kinds stay neutral: no field names Traefik. What is specific to a gateway lives in one place in the functions, chosen by the `GatewayClass`.
 - Routes stay standard: `Gateway`, `HTTPRoute`, `BackendTLSPolicy`. A gateway's own objects, such as Traefik's
   `Middleware`, are attached with `ExtensionRef`.
-- **Both Gateway API and `Ingress` are supported,** so a cluster keeps what it uses; `XCluster` says which. Gateway API is the default. `Ingress` needs
-  Traefik's annotations, `TLSOption` and `ServersTransport`, so that part does not carry over to another gateway.
+- **Gateway API is the default; Traefik's `IngressRoute` is the other choice,** for a cluster without Gateway API. It does not carry over to another gateway.
+  A standard `Ingress` is not an option: its wildcard covers one part of a name, and `<service>.<namespace>` is two ([tested](../../poc/way-out/README.md)).
+- **MilkyDNS uses ports 80 and 443 of the Service Traefik already has,** and changes neither: 80 for this cluster's pods, 443 for other clusters. The ports behind
+  them are looked up, not configured.
 - A team may attach its own middleware to a service it exports. The caller check always runs first, and cannot be removed or reordered.
 - Only middleware of open-source Traefik is relied on. OPA, WAF, JWT and OIDC are among those reserved for Traefik Hub.
 
@@ -28,6 +30,8 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
 - Rate limits, retries, header changes, circuit breakers and external authorisation come without new code; a Traefik plugin can cover what is missing.
 - **A gateway is supported when it passes the same end-to-end tests**, the security invariants of [RFC-001](../rfc/001-first-version.md) included. Most of
   the work for each one is its own way to do the caller check.
+- **Whoever reaches port 80 can call other clusters as this cluster,** by sending a fleet name as `Host`. MilkyDNS does not own how Traefik is exposed: the guide
+  warns to keep port 80 closed to people who are not trusted.
 - A team's middleware does not move with it: the exports stay the same, the middleware is rewritten for the new gateway.
 - **The caller check is ours to assemble.** Traefik requires a client certificate but does not decide by the name in it: a plugin does ([ADR-004](004-caller-check.md)).
 - **No failover between clusters by health, for now.** From Traefik's documentation: on Kubernetes, active health checks cover only `ExternalName` Services

@@ -29,7 +29,7 @@ PY_TOOLS := pytest coverage ruff pip-audit
 VERSION ?=
 SEMVER  := ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$
 
-.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e changelog release-notes release reference reference-check docs-deps docs-build docs-serve
+.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-setup e2e e2e-clean changelog release-notes release reference reference-check docs-deps docs-build docs-serve
 
 help: ## list the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  %-15s %s\n", $$1, $$2 }'
@@ -104,7 +104,14 @@ crd-check: ## validate each API's CRD (CEL cost included) against the current cl
 		echo "$$d: valid"; done
 	@[ -n "$(DEFINITIONS)" ] || echo "no APIs yet"
 
-e2e: ## end-to-end tests against the running local control plane
+e2e-setup: ## after `make run`: Traefik and test certificates on it, and a second kind cluster as the peer (kind, helm, openssl)
+	hack/e2e/setup.sh
+
+e2e-clean: ## remove the peer cluster and the test certificates; `make stop` removes the control plane
+	kind delete cluster --name milkydns-gpu
+	rm -rf _output/e2e
+
+e2e: ## end-to-end tests against the running local control plane, after `make e2e-setup`
 	cd tests && go test -count=1 -tags e2e -timeout 40m ./...
 
 changelog: ## CHANGELOG.md from the git history (git-cliff, cliff.toml); with VERSION=vX.Y.Z, unreleased commits go under that version

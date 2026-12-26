@@ -12,7 +12,8 @@ that is asked for each request, or each DNS lookup, takes the fleet down with it
 ## Decision
 
 - The hub publishes one read-only file over mTLS: the zone, the trust domain, and each member's name and gateway address.
-- The `XCluster` function in each cluster fetches it whenever Crossplane reconciles, about every minute, and renders the routes locally.
+- The `XCluster` function in each cluster fetches it whenever Crossplane reconciles, about every minute (it asks for
+  that itself: Crossplane does not poll by default), and renders the routes locally.
 - The hub holds no credential for any cluster, and its Kubernetes API is not exposed for this.
 - **No answer is not an empty list.** If the hub is unreachable or the file is invalid, the function goes on with the last list it accepted, kept in
   the `XCluster`'s status, and says so there.

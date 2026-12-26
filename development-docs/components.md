@@ -58,7 +58,12 @@ spec:
     - name: a                        # no gateway: it calls others and exports nothing
     - name: gpu
       gateway:
-        address: 203.0.113.20
+        address: 203.0.113.20        # an IP; other clusters call its port 443
+  routes: GatewayAPI                 # or IngressRoute
+  className: traefik                 # the GatewayClass; not used by IngressRoute
+  gatewayServiceRef:                 # Traefik's Service, with 80 and 443
+    namespace: traefik
+    name: traefik
 ```
 
 - **Creates, on the hub:** the fleet file (zone, trust domain, members, health check) and the route that serves it over mTLS, read-only.
@@ -78,8 +83,11 @@ spec:
   hub:
     host: fleet.wxops.internal
     address: 198.51.100.10           # needed before any fleet name resolves
-  routes: GatewayAPI                 # or Ingress
-  className: traefik                 # the GatewayClass or the IngressClass
+  routes: GatewayAPI                 # or IngressRoute
+  className: traefik                 # the GatewayClass; not used by IngressRoute
+  gatewayServiceRef:                 # Traefik's Service, with 80 and 443
+    namespace: traefik
+    name: traefik
 ```
 
 - **Creates, in this cluster:** the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route per
@@ -108,7 +116,7 @@ status:
 | its certificate | uses the new one without a restart |
 | the hub cannot be reached | keeps every route it has; never reads "no answer" as "no peers" |
 
-**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function calls the hub and
+**The loop is Crossplane's.** It runs the `XCluster` function about every minute, because the function asks for it; the function calls the hub and
 each peer's gateway. A controller of our own is an [open question](#open-questions), not a dependency.
 
 ## XServiceExport
@@ -146,8 +154,9 @@ is allowed and delivers.
 | Component | Hub | Spoke | What it gives us | What it costs |
 |---|---|---|---|---|
 | [Crossplane](https://www.crossplane.io) v2.5 | ✓ | ✓ | the kinds, their lifecycle, the reconcile loop; creates plain Kubernetes objects with no provider | an install on every cluster, and a ClusterRole to review |
-| [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | ✓ | ✓ | the only door between clusters; mTLS in and out | cannot authorise by certificate name on its own; `Ingress` works too, with Traefik's annotations |
+| [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | ✓ | ✓ | the only door between clusters; mTLS in and out | cannot authorise by certificate name on its own; without Gateway API, its `IngressRoute` does the same |
 | [CoreDNS](https://coredns.io), our own small one | – | ✓ | fleet names, apart from the cluster's DNS | one forward in the cluster's DNS, different per distribution |
+| The fleet server, our own image | ✓ | – | serves the member list, and can do nothing else ([ADR-009](adr/009-fleet-server.md)) | one more image to keep up to date |
 | The caller check, our Traefik plugin | – | ✓ | enforces `allowedClusters` on every request ([ADR-004](adr/004-caller-check.md)) | a change to Traefik's own configuration; plugins are experimental in Traefik |
 
 **Recommended, not required:** [cert-manager](https://cert-manager.io) with [OpenBao](https://openbao.org), for short certificates that renew themselves.

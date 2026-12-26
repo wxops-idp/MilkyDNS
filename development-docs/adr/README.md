@@ -12,3 +12,4 @@ Lifecycle: Proposed → Accepted → (Superseded by ADR-NNN). Copy [`TEMPLATE.md
 | [006](006-pull-only.md) | Every cluster pulls the member list from the hub; the hub never writes to a cluster | Accepted |
 | [007](007-joining-and-certificates.md) | A static fleet CA starts the fleet and backs it up; cert-manager with OpenBao is recommended for renewal, never required | Accepted |
 | [008](008-cluster-availability.md) | Every cluster checks that it can reach its peers securely, and shows the result | Accepted |
+| [009](009-fleet-server.md) | The hub serves the member list with a small server of our own | Accepted |
