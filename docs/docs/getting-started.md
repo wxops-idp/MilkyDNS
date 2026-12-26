@@ -22,6 +22,7 @@ New to MilkyDNS? Read the [Concepts](concepts.md) first: what it does, in five m
 |------|---------|
 | Kubernetes | 1.34 or newer |
 | Crossplane | v2.5 or newer |
+| Traefik | v3.8, with its Gateway API provider or its CRDs |
 
 ## Install
 
@@ -38,6 +39,13 @@ EOF
 kubectl wait configuration/milkydns --for=condition=Healthy --timeout=10m
 ```
 
+Crossplane needs permission for what MilkyDNS creates, and the namespace it works in. The role is added to Crossplane's own; it is never `cluster-admin`:
+
+```bash
+REPO=https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION
+kubectl apply -f $REPO/deploy/namespace.yaml -f $REPO/deploy/crossplane.yaml
+```
+
 ## Check it
 
 ```bash
@@ -51,5 +59,6 @@ With the `crossplane` CLI v2.5.0 and Docker: `make run` builds the project and r
 
 ## Next steps
 
+- [Join a cluster]({{ site.baseurl }}{% link docs/guides/join-a-cluster.md %}): from here to the first call by name
 - [Reference]({{ site.baseurl }}{% link docs/reference/index.md %}): every kind
 - [Guides]({{ site.baseurl }}{% link docs/guides/index.md %}): common tasks

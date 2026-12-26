@@ -75,7 +75,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] [ADR-004](../adr/004-caller-check.md): the caller check is a Traefik plugin — a caller that is not allowed is refused ([proof](../../poc/caller-check/README.md)).
 - [x] The way out — a pod's plain HTTP and gRPC calls reach a peer over mTLS, on two clusters ([proof](../../poc/way-out/README.md)).
 
-**Phase 1 — `XFleet` and `XCluster`, certificates by hand** ([step by step](#phase-1-step-by-step))
+**Phase 1 — `XFleet` and `XCluster`, certificates by hand** ([step by step](#phase-1-step-by-step)), done 2026-12-26
 
 - [x] 1.1 Ground — `make run` gives a control plane with Traefik and a throwaway fleet CA.
 - [x] 1.2 `XFleet` serves its file — a client without a fleet certificate is refused.
@@ -84,7 +84,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
   and the same with `IngressRoute`.
 - [x] 1.5 Availability — a peer switched off, one with a wrong certificate, one that refuses ours and one that is back each show the right state and reason.
 - [x] 1.6 Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
-- [ ] 1.7 Shared Traefik — a public site beside MilkyDNS keeps working, and the one case that conflicts, a public `Gateway` on the same 443, is reported.
+- [x] 1.7 Shared Traefik — a public site beside MilkyDNS keeps working, and the one case that conflicts, a public `Gateway` on the same 443, is reported.
 
 **Phase 2 — `XServiceExport`**
 

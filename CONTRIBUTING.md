@@ -17,8 +17,8 @@ curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_V
    `pre-commit install` once, and each commit checks it; `make reference-check` runs the same check by hand.
 2. **Change behaviour** in `functions/<name>/`, with a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
    `make test`, `make lint`.
-3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; `make e2e` runs the end-to-end tests
-   against it; `make stop`.
+3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; `make e2e-setup` adds
+   Traefik, certificates and a second cluster; `make e2e` runs the end-to-end tests against them; `make e2e-clean` and `make stop`.
 4. **Document it** on the kind's page in `docs/docs/reference/`; preview with `make docs-serve`.
 
 A new kind follows the same steps with the CLI's generators — see [AGENTS.md](AGENTS.md), rule 2.

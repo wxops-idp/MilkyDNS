@@ -109,6 +109,41 @@ Pods reach other clusters through port 80 of this cluster's Traefik, which adds 
 > Anyone who can reach that port can do the same. If people you do not trust reach port 80 of Traefik, they can call the services that other clusters share with
 > this one. Close it to them at the load balancer.
 
+## Beside your own sites
+
+A public site through `Ingress` on the same Traefik is not disturbed. A public **`Gateway`** on the same port is: all `Gateway`s on one port of
+Traefik must ask for client certificates in the same way, and the older one wins. If yours was first, the `XFleet` or `XCluster` says
+`Traefik refuses the gateway: FrontendValidationConflict`. If MilkyDNS was first, yours is refused.
+
+Give MilkyDNS a port of its own: a second entry point in Traefik's Helm values, and a second Service in front of it, with its own address.
+
+```yaml
+ports:
+  fleet:
+    port: 9443
+```
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik-fleet
+  namespace: traefik
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: traefik
+  ports:
+    - name: http
+      port: 80
+      targetPort: web
+    - name: https
+      port: 443
+      targetPort: fleet
+```
+
+Then name `traefik-fleet` in `gatewayServiceRef`, and its address in the `XFleet`.
+
 ## Renew
 
 Sign a new certificate and replace the Secret. Traefik uses it within seconds, without a restart. `kubectl get xcluster` shows when the current one expires.
