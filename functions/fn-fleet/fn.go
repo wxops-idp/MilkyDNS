@@ -125,6 +125,11 @@ func (f *Function) run(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionRespon
 		return errors.Wrap(err, "cannot get the desired XFleet")
 	}
 	dxr.Resource.Object["status"] = status
+	// Said here, not left to Crossplane: what it derives flips while its cache is behind, and every flip is an event that it counts and limits.
+	dxr.Ready = resource.ReadyFalse
+	if problem == "" {
+		dxr.Ready = resource.ReadyTrue
+	}
 	return errors.Wrap(response.SetDesiredCompositeResource(rsp, dxr), "cannot set the XFleet's status")
 }
 

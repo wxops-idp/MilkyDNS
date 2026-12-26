@@ -19,7 +19,7 @@ spec:
         - {name: Revision, type: string, jsonPath: .status.revision}
         - {name: Routes, type: string, jsonPath: ".status.conditions[?(@.type=='RoutesReady')].status"}
         - {name: DNS, type: string, jsonPath: .status.dnsAddress}
-        - {name: Certificate, type: date, jsonPath: .status.certificate.expires}
+        - {name: Expires, type: string, jsonPath: .status.certificate.expires}
       schema:
         openAPIV3Schema:
           type: object

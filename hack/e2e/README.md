@@ -7,6 +7,8 @@
 | `crossplane-milkydns` | the hub, and cluster `a` | Crossplane, MilkyDNS, Traefik |
 | `milkydns-gpu` | the peer `gpu` | Traefik with the caller check, and the services of `poc/`; no MilkyDNS |
 
+To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-locally.md).
+
 Kubeconfigs, certificates and both gateways' addresses are left in `_output/e2e`.
 
 **LoadBalancer Services** get their address from [cloud-provider-kind](https://github.com/kubernetes-sigs/cloud-provider-kind), a real cloud controller for kind. It

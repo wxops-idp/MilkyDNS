@@ -9,4 +9,5 @@ permalink: /docs/guides/
 # Guides
 
 Task-focused pages: each one takes the reader from a goal to a verified result. Start with
-[Join a cluster]({{ site.baseurl }}{% link docs/guides/join-a-cluster.md %}).
+[Join a cluster]({{ site.baseurl }}{% link docs/guides/join-a-cluster.md %}), or see it all at work first:
+[Try it on your machine]({{ site.baseurl }}{% link docs/guides/try-it-locally.md %}).

@@ -14,7 +14,7 @@ From a cluster with Crossplane, Traefik and MilkyDNS to a member of the fleet th
 1. TOC
 {:toc}
 
-## 1. Create the fleet CA, once
+## Step 1. Create the fleet CA, once
 
 Its key signs every cluster into the fleet. Keep it offline: nothing needs it between two joins.
 
@@ -27,7 +27,7 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -days 3650 -subj "
 >
 > Whoever has `fleet-ca.key` can pass for any cluster. If it is lost, every cluster has to join again.
 
-## 2. Sign the cluster's certificate
+## Step 2. Sign the cluster's certificate
 
 Where the cluster is administered, create the key and the request. The key stays there.
 
@@ -49,14 +49,14 @@ openssl x509 -req -in cluster.csr -CA fleet-ca.crt -CAkey fleet-ca.key -CAcreate
 
 For the hub, add `,DNS:fleet.$ZONE` to the names.
 
-## 3. Store them in the cluster
+## Step 3. Store them in the cluster
 
 ```bash
 kubectl -n milkydns-system create secret tls milkydns-cluster-tls --cert=cluster.crt --key=cluster.key
 kubectl -n milkydns-system create configmap milkydns-fleet-ca --from-file=ca.crt=fleet-ca.crt
 ```
 
-## 4. List it, and join
+## Step 4. List it, and join
 
 On the hub, add the cluster to the [`XFleet`](../reference/xfleet.md). In the cluster, create its [`XCluster`](../reference/xcluster.md), then wait:
 
@@ -64,7 +64,7 @@ On the hub, add the cluster to the [`XFleet`](../reference/xfleet.md). In the cl
 kubectl wait xcluster/gpu --for=condition=RoutesReady --timeout=3m
 ```
 
-## 5. Forward the fleet's names
+## Step 5. Forward the fleet's names
 
 The cluster's own DNS sends the zone to MilkyDNS, once. This is the address to use:
 
@@ -92,7 +92,7 @@ wxops.internal:53 {
 >
 > Tested on kind. For the others, check the block against the distribution's own documentation.
 
-## 6. Try it
+## Step 6. Try it
 
 From any pod, with a service that another cluster shares:
 

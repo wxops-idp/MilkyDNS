@@ -245,8 +245,9 @@ func TestReadyOnceTheHubServes(t *testing.T) {
 		"gateway":   `{"kind":"Gateway","apiVersion":"gateway.networking.k8s.io/v1","status":{"conditions":[{"type":"Programmed","status":"True"}]}}`,
 		"httproute": `{"kind":"HTTPRoute","apiVersion":"gateway.networking.k8s.io/v1","status":{"parents":[{"conditions":[{"type":"Accepted","status":"True"}]}]}}`,
 	}
-	if s := status(run(t, newRequest(fleet, everything(), observed))); s["ready"] != true || s["message"] != nil {
-		t.Errorf("status = %v", s)
+	rsp := run(t, newRequest(fleet, everything(), observed))
+	if s := status(rsp); s["ready"] != true || s["message"] != nil || rsp.GetDesired().GetComposite().GetReady() != fnv1.Ready_READY_TRUE {
+		t.Errorf("status = %v, ready = %s", s, rsp.GetDesired().GetComposite().GetReady())
 	}
 	observed["server"] = `{"kind":"Deployment","apiVersion":"apps/v1"}`
 	if s := status(run(t, newRequest(fleet, everything(), observed))); s["ready"] != false || s["message"] != "the fleet server is not running yet" {

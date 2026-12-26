@@ -17,7 +17,6 @@ spec:
         - {name: Zone, type: string, jsonPath: .spec.zone}
         - {name: Clusters, type: integer, jsonPath: .status.clusterCount}
         - {name: Revision, type: string, jsonPath: .status.revision}
-        - {name: Ready, type: boolean, jsonPath: .status.ready}
       schema:
         openAPIV3Schema:
           type: object
