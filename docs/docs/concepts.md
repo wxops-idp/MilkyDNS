@@ -89,6 +89,7 @@ flowchart LR
 ```
 
 - **Clusters pull; the hub never pushes.** It holds no credential for any cluster.
+- **Each cluster shows which others are available**, as seen from where it stands.
 - **If the hub is down**, clusters keep calling each other. New members and changes wait until it is back.
 
 ## Safe by default
@@ -100,7 +101,8 @@ flowchart LR
 
 ## What it is built on
 
-MilkyDNS adds no DNS server, proxy or network of its own. It configures projects you may already run:
+MilkyDNS adds no DNS server, proxy or network of its own, only a small Traefik plugin that checks who is calling. A cluster that exports services loads it once,
+which restarts Traefik. It configures projects you may already run:
 
 | Project | Its part |
 |---------|----------|

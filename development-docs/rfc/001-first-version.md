@@ -16,23 +16,26 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 | Kind | Scope | Reads | Creates |
 |---|---|---|---|
 | `XFleet` | Cluster | its own spec | the fleet file, a small static file server, its mTLS route |
-| `XCluster` | Cluster | its own spec; its certificate and the fleet CA, from the cluster; the fleet file, from the hub | the `Gateway`; CoreDNS; per peer, a route, its backend and TLS policy |
+| `XCluster` | Cluster | its own spec; its certificate and the fleet CA, from the cluster; the fleet file, from the hub | the `Gateway`; CoreDNS; per peer, a route, its backend and TLS policy; its `/status`; the admission policy |
 | `XServiceExport` | Namespaced | its own spec; the cluster's name, zone and the fleet's members, from `XCluster`'s status | in its namespace: the `HTTPRoute`, the caller check, the NetworkPolicy |
 
 **How `XCluster` reconciles**
 
 1. Without a client certificate: report `Joined=False` with the reason, and create nothing that needs the fleet.
 2. With one: fetch the fleet file over mTLS, with a short timeout. Crossplane passes the certificate to the function from a Secret.
-3. Refuse a file that does not list this cluster, or that gives this cluster's name to another gateway.
-4. Render the peers. Crossplane runs the function again about every minute.
+3. Refuse a file that is malformed, or that lists a name twice. A valid file without this cluster means that it has left the fleet.
+4. Render the peers, and keep the list in its status.
+5. Ask every peer for its status, all at once, and write down who is available ([ADR-008](../adr/008-cluster-availability.md)).
+
+Crossplane runs the function again about every minute.
 
 **When something is wrong**
 
 | Situation | Behaviour |
 |---|---|
-| the hub is unreachable, or its file is invalid | the function fails the run; every existing route stays |
+| the hub is unreachable, or its file is invalid | the last accepted list is used, so every route stays; `HubReachable=False` |
 | this cluster is no longer listed | peer routes are removed, `Joined=False` |
-| a peer is down | calls to it get a gateway error; only names in that cluster fail |
+| a peer is down | its state becomes `Unavailable`, with the reason; calls to it get a gateway error; only names in that cluster fail |
 | `allowedClusters` is empty, or the member list was never pulled | nobody is let in |
 | a caller is in `allowedClusters` but no longer in the `XFleet` | it is refused, before its certificate expires |
 | the certificate has expired | `Joined=False`; the administrator joins the cluster again |
@@ -44,9 +47,9 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 - the outbound listener is not reachable from outside the cluster
 - a valid fleet certificate that is not allowed is refused
 - a certificate header sent by the caller is ignored
-- a cluster cannot obtain a certificate for another cluster's name
+- only Crossplane can attach a route to the fleet's gateway, or change what MilkyDNS generated
 
-**Out of scope:** gateways other than Traefik, location-free names (`clusterset.local`) and failover between clusters, latency ranking, raw TCP, clusters behind NAT that must export, identity per workload, installing cert-manager or OpenBao (recommended, ADR-007).
+**Out of scope:** gateways other than Traefik, location-free names (`clusterset.local`) and failover between clusters, latency ranking, raw TCP, clusters behind NAT that must export, identity per workload, installing cert-manager or OpenBao (recommended, ADR-007), PerAuth's login endpoints ([RFC-002](002-perauth.md)).
 
 ## Rollout
 
@@ -65,12 +68,14 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 - [ ] `XFleet` serves its file — a client without a fleet certificate is refused.
 - [ ] `XCluster` joins — a pod's plain HTTP call reaches the peer's gateway over mTLS, the service's name still in Host. The same for a gRPC call.
-- [ ] Hub off — existing routes work, and keep working after the gateway and Crossplane restart.
+- [ ] Availability — a peer switched off, one with a wrong certificate and one that is back each show the right state and reason.
+- [ ] Hub off — existing routes work, peers are still checked, and routes keep working after the gateway and Crossplane restart.
 
 **Phase 2 — `XServiceExport`**
 
 - [ ] The end-to-end path — a pod in `a` calls a service in `b` by name; cluster `c`, not allowed, is refused.
 - [ ] Middleware — a rate limit attached by the team applies, and never runs before the caller check.
+- [ ] Admission — a team's own `HTTPRoute` on the fleet's gateway is refused, and so is a change to a generated object.
 - [ ] Isolation — inside the owning cluster, the pod is reachable only through the gateway and from local callers explicitly allowed.
 
 **Phase 3 — the life of a certificate**
@@ -109,7 +114,7 @@ Each kind ships with its example, end-to-end test and reference page, as [AGENTS
 2. The caller check needs a plugin in Traefik's install configuration: which install steps to document, k3s's bundled Traefik first? Blocks phase 2. More
    mature options are in [ADR-004](../adr/004-caller-check.md).
 3. The end-to-end tests need three clusters; `make e2e` has one today. Several local clusters on one runner, or one cluster playing several roles?
-4. What serves the fleet file: a stock static server, or something the hub already runs?
+4. What serves the fleet file and `/status`: a stock static server, or something the hub already runs?
 5. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
    listener for pods?
 6. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?

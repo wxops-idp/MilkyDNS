@@ -52,9 +52,8 @@ metadata:
 spec:
   zone: wxops.internal
   trustDomain: wxops.internal        # certificates carry spiffe://wxops.internal/cluster/<name>
-  healthCheck:                       # how a member's gateway is checked
-    path: /healthz
-    interval: 10s
+  healthCheck:                       # members check each other's gateway
+    timeout: 2s
   clusters:
     - name: a                        # no gateway: it calls others and exports nothing
     - name: gpu
@@ -84,10 +83,24 @@ spec:
 
 - **Creates, in this cluster:** the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route per
   peer; the CoreDNS that answers the fleet zone with the local gateway.
-- **Publishes** at its gateway, to fleet members only: its health, and the list of what it exports.
+- **Answers** at `gw.<cluster>.<zone>/status`, to fleet members only: its health, and how many exports are ready ([ADR-008](adr/008-cluster-availability.md)).
+- **Checks** every peer the same way, and shows it as `Available`, `Degraded`, `Unavailable` or `NoGateway`.
+- **Guards** the fleet's gateway with one admission policy: only Crossplane may attach a route to it ([ADR-004](adr/004-caller-check.md)).
 - **Reads** its certificate from the Secret `milkydns-cluster-tls`, whoever wrote it, and the fleet CA from the
   ConfigMap `milkydns-fleet-ca` ([ADR-007](adr/007-joining-and-certificates.md)).
-- **Status:** joined or not, certificate expiry with a warning before it, fleet revision applied, peers, exports.
+- **Status:** joined or not, certificate expiry with a warning before it, fleet revision applied, whether the hub answers, each peer's
+  availability, exports. For example:
+
+```yaml
+status:
+  peers:
+    - name: gpu
+      state: Unavailable
+      reason: connection timed out
+      since: "2026-12-26T09:14:00Z"
+    - name: a
+      state: NoGateway
+```
 
 | When this changes in the fleet | This cluster |
 |---|---|
@@ -95,8 +108,8 @@ spec:
 | its certificate | uses the new one without a restart |
 | the hub cannot be reached | keeps every route it has; never reads "no answer" as "no peers" |
 
-**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function makes the one outbound call to the hub. A
-controller of our own is an [open question](#open-questions), not a dependency.
+**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function calls the hub, and
+each peer's status. A controller of our own is an [open question](#open-questions), not a dependency.
 
 ## XServiceExport
 
@@ -175,12 +188,6 @@ sequenceDiagram
 The Crossplane loop covers joins, addresses and certificates within about a minute. A controller would earn its place only for reacting in seconds, or for
 ranking clusters by measured latency. It would amend [ADR-001](adr/001-project-shape.md).
 
-### 2. Who may read a cluster's export list?
+### 2. Should members see the names of what a cluster exports?
 
-Every member, or only the clusters each export allows? The list helps to find services, and also shows an intruder what exists.
-
-### 3. Who runs the health check?
-
-The `XFleet` says how a gateway is checked; nothing runs it yet. Traefik cannot do it on standard routes ([ADR-003](adr/003-traefik-gateway.md)). Either
-Traefik's own CRDs with one `ExternalName` Service per peer, or a small probe such as Blackbox exporter. In v0.1.0 the result would only be reported; it
-matters for routing once a name can span clusters. A hub that checks every gateway helps operators, but clusters that only call others have none.
+`/status` gives only a count. Names would help to find services, and also show an intruder what exists.

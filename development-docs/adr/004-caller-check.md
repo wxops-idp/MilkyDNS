@@ -11,13 +11,16 @@ name in it. The other policies act elsewhere: admission sees YAML, and a Network
 
 ## Decision
 
-Three layers, all generated from one `XServiceExport`:
+Three layers:
 
 | Layer | When | Tool |
 |---|---|---|
-| Admission | an object is written | ValidatingAdmissionPolicy |
+| Admission | an object is written | ValidatingAdmissionPolicy, one per cluster |
 | Network | a connection opens | NetworkPolicy |
 | **Caller check** | every request | **a Traefik plugin** |
+
+The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
+generates, or attach a route to the fleet's gateway. Without it, a team could publish a service there with no caller check.
 
 The plugin reads the certificate Traefik verified in the TLS handshake, never a header. It lets the request through only when the certificate carries exactly
 one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody. The list holds the `allowedClusters` that are still members of the fleet

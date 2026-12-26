@@ -1,6 +1,7 @@
 # MilkyDNS — concept
 
-**Status: direction, nothing built.** Claims marked *(source)* were read in upstream docs or code on 2026-12-24; none has been run. The plan is
+**Status: designed, no kind built yet.** The request path is proven on kind: [the way out](../poc/way-out/README.md) and
+[the caller check](../poc/caller-check/README.md). Claims marked *(source)* were only read in upstream docs or code. The plan is
 [RFC-001](rfc/001-first-version.md).
 
 ## The idea
@@ -9,7 +10,7 @@
 cluster of the fleet call it by name, over mTLS, through the gateways the clusters already run.
 
 MilkyDNS is glue: Crossplane kinds that configure existing projects, and the policy between them. It ships no agent, controller, DNS server, proxy or
-overlay network of its own.
+overlay network of its own. Its only code in the request path is a small Traefik plugin that checks the caller ([ADR-004](adr/004-caller-check.md)).
 
 ### Why L7
 
@@ -121,7 +122,7 @@ name follows, with failover.
 | Choice | Gives | Costs |
 |---|---|---|
 | L7 gateways, no overlay | any CNI, cloud and CIDR; one port; a small blast radius | no UDP, no pod IPs across clusters, nothing for gossip or replication that dials pods; two gateway hops |
-| A central hub | one place for membership, exports and the CA | joins and changes stop when the hub is down; the hub is a target worth attacking |
+| A central hub | one place for membership | joins and changes stop when the hub is down; the hub is a target worth attacking |
 | One shared fleet CA | simple: one root to trust | a stolen root is the whole fleet. Rotation needs an overlap period with both roots; issuance must stop spoke A from getting spoke B's name |
 | Traefik | already in k3s; Gateway API; client certificates in and out | no authorisation by certificate name in the open-source version ([below](#authorisation)) |
 | NetworkPolicy isolation | the gateway cannot be bypassed | only where the CNI enforces it; a default-deny also cuts callers inside the cluster unless they are allowed |
@@ -197,14 +198,14 @@ one. **Proposed: such a spoke only consumes in the first version;** if it must a
 
 If a week with the tools above covers these, MilkyDNS should not exist as more than documentation:
 
-1. **One declaration per export**, saying who may call, checked against the owner label and enforced at the target gateway.
+1. **One declaration per export**, saying who may call, enforced at the target gateway.
 2. **Fleet membership**: joining a cluster is one resource that yields its zone, certificates and DNS hook.
 3. **The same result on every distribution**, tested on each.
 
 The kinds, `XFleet`, `XCluster` and `XServiceExport`, and every dependency are in [components.md](components.md).
 
-**Boundaries.** PerAuth owns people's login, RBAC and policy; MilkyDNS owns names, the gateway's configuration and TLS passthrough to PerAuth's endpoints
-(PerAuth's RFC-004). DARPlane uses the names and never routes. None depends on another.
+**Boundaries.** PerAuth owns people's login, RBAC and policy; MilkyDNS owns names and the gateway's configuration. How PerAuth's login
+endpoints are reached is [RFC-002](rfc/002-perauth.md), after v0.1.0. DARPlane uses the names and never routes. None depends on another.
 
 ## How it gets proven
 
@@ -213,7 +214,7 @@ During development: each phase of [RFC-001](rfc/001-first-version.md) ends with 
 ## Open questions
 
 1. How the caller-check plugin is installed into a Traefik that already runs.
-2. Certificate names: per cluster (`spiffe://<fleet>/cluster/<name>`) or down to namespace and ServiceAccount? Who may request which?
+2. Identity per workload, not only per cluster: is it needed, and who would sign?
 3. Rotating the fleet root without an outage.
 4. Location-free names: the local gateway should choose the cluster, but Traefik
    cannot yet fail over by health on Kubernetes ([ADR-003](adr/003-traefik-gateway.md)). What counts as healthy?
