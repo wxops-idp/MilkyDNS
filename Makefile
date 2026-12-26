@@ -105,11 +105,12 @@ crd-check: ## validate each API's CRD (CEL cost included) against the current cl
 		echo "$$d: valid"; done
 	@[ -n "$(DEFINITIONS)" ] || echo "no APIs yet"
 
-e2e-setup: ## after `make run`: Traefik and test certificates on it, and a second kind cluster as the peer (kind, helm, openssl)
+e2e-setup: ## after `make run`: Traefik and test certificates on it, a load balancer, and a second kind cluster as the peer (kind, helm, openssl)
 	hack/e2e/setup.sh
 
-e2e-clean: ## remove the peer cluster and the test certificates; `make stop` removes the control plane
+e2e-clean: ## remove the peer cluster, the load balancers and the test certificates; `make stop` removes the control plane
 	kind delete cluster --name milkydns-gpu
+	hack/e2e/load-balancer.sh stop
 	rm -rf _output/e2e
 
 e2e: ## end-to-end tests against the running local control plane, after `make e2e-setup`

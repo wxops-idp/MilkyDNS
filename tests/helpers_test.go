@@ -45,7 +45,16 @@ func apply(t *testing.T, manifest string) {
 	if err := pipe("apply", "-f", "-"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = pipe("delete", "--ignore-not-found", "--cascade=foreground", "--timeout=60s", "-f", "-") })
+	// Our kinds go once everything they composed is gone. A Pod must not wait for the garbage collector: the next test makes it again.
+	cascade := "--cascade=background"
+	if strings.Contains(manifest, "wxops.cloud/") {
+		cascade = "--cascade=foreground"
+	}
+	t.Cleanup(func() {
+		if err := pipe("delete", "--ignore-not-found", cascade, "--timeout=90s", "-f", "-"); err != nil {
+			t.Errorf("cannot clean up, the next test may fail: %v", err)
+		}
+	})
 }
 
 // eventually asks until the answer is the one wanted.

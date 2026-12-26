@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # After `make run`: Traefik and the certificates of cluster a on the control plane, and the peer cluster gpu, which has a gateway but no MilkyDNS.
-# Writes both kubeconfigs, the certificates and the clusters' addresses to _output/e2e.
+# Writes both kubeconfigs, the certificates and the gateways' addresses to _output/e2e.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$PWD/_output/e2e; POC=poc/caller-check; HUB=crossplane-milkydns; PEER=milkydns-gpu
@@ -10,14 +10,13 @@ rm -rf "$OUT"; mkdir -p "$OUT"; umask 077
 hack/e2e/certs.sh "$OUT/certs"
 curl -sfL https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml -o "$OUT/gateway-api.yaml"
 
-traefik() { # cluster, helm arguments: Traefik, answering on 80 and 443 of the node's address as behind a cloud's load balancer
+traefik() { # cluster, helm arguments: Traefik behind a load balancer
   local k=$OUT/$1.kubeconfig; shift
   kubectl --kubeconfig "$k" apply --server-side -f "$OUT/gateway-api.yaml"
   helm --kubeconfig "$k" upgrade --install traefik traefik --repo https://traefik.github.io/charts --version 43.4.0 -n traefik --create-namespace \
     --set service.spec.type=LoadBalancer --timeout 3m "$@"
-  local ip; ip=$(kubectl --kubeconfig "$k" get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-  kubectl --kubeconfig "$k" -n traefik patch svc traefik --subresource=status --type=merge -p "{\"status\":{\"loadBalancer\":{\"ingress\":[{\"ip\":\"$ip\"}]}}}"
   kubectl --kubeconfig "$k" -n traefik rollout status deploy/traefik --timeout=3m
+  kubectl --kubeconfig "$k" -n traefik wait svc/traefik --for=jsonpath='{.status.loadBalancer.ingress[0].ip}' --timeout=2m
 }
 hub() {
   kind get kubeconfig --name "$HUB" >"$OUT/hub.kubeconfig"
@@ -42,9 +41,10 @@ gpu() {
   $k apply -f "$POC/manifests.yaml" -f poc/way-out/gpu-extra.yaml
   $k -n demo rollout status deploy/whoami --timeout=90s; $k -n demo rollout status deploy/grpc --timeout=90s
 }
+hack/e2e/load-balancer.sh start
 hub >"$OUT/hub.log" 2>&1 & A=$!; gpu >"$OUT/gpu.log" 2>&1 & B=$!
 wait $A || { tail -5 "$OUT/hub.log"; exit 1; }; wait $B || { tail -5 "$OUT/gpu.log"; exit 1; }
 for c in hub gpu; do
-  kubectl --kubeconfig "$OUT/$c.kubeconfig" get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' >"$OUT/$c.address"
+  kubectl --kubeconfig "$OUT/$c.kubeconfig" -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' >"$OUT/$c.address"
   echo "$c: $(cat "$OUT/$c.address")"
 done
