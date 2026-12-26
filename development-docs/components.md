@@ -83,8 +83,7 @@ spec:
 
 - **Creates, in this cluster:** the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route per
   peer; the CoreDNS that answers the fleet zone with the local gateway.
-- **Answers** at `gw.<cluster>.<zone>/status`, to fleet members only: its health, and how many exports are ready ([ADR-008](adr/008-cluster-availability.md)).
-- **Checks** every peer the same way, and shows it as `Available`, `Degraded`, `Unavailable` or `NoGateway`.
+- **Checks** that it can reach every peer securely, and shows it as `Available`, `Unavailable` or `NoGateway` ([ADR-008](adr/008-cluster-availability.md)).
 - **Guards** the fleet's gateway with one admission policy: only Crossplane may attach a route to it ([ADR-004](adr/004-caller-check.md)).
 - **Reads** its certificate from the Secret `milkydns-cluster-tls`, whoever wrote it, and the fleet CA from the
   ConfigMap `milkydns-fleet-ca` ([ADR-007](adr/007-joining-and-certificates.md)).
@@ -108,8 +107,8 @@ status:
 | its certificate | uses the new one without a restart |
 | the hub cannot be reached | keeps every route it has; never reads "no answer" as "no peers" |
 
-**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function calls the hub, and
-each peer's status. A controller of our own is an [open question](#open-questions), not a dependency.
+**The loop is Crossplane's.** It runs the `XCluster` function about every minute by default; the function calls the hub and
+each peer's gateway. A controller of our own is an [open question](#open-questions), not a dependency.
 
 ## XServiceExport
 
@@ -188,6 +187,6 @@ sequenceDiagram
 The Crossplane loop covers joins, addresses and certificates within about a minute. A controller would earn its place only for reacting in seconds, or for
 ranking clusters by measured latency. It would amend [ADR-001](adr/001-project-shape.md).
 
-### 2. Should members see the names of what a cluster exports?
+### 2. How does a team learn what other clusters export?
 
-`/status` gives only a count. Names would help to find services, and also show an intruder what exists.
+Today, by asking the owner. A list would help to find services, and also show an intruder what exists.
