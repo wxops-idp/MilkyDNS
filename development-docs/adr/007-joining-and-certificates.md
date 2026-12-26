@@ -21,7 +21,7 @@ certificates renewed automatically are safer, but a fleet that cannot start or r
 | Renews | an administrator, with `openssl` | cert-manager |
 | For | joining, small fleets, and backup | daily life: short certificates, nobody to remind |
 
-**The interface is two objects** in the gateway's namespace. MilkyDNS reads them, and does not know who wrote them:
+**The interface is two objects** in `milkydns-system`. MilkyDNS reads them, and does not know who wrote them:
 
 | Object | Holds | Written by |
 |---|---|---|

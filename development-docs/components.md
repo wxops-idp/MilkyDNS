@@ -76,7 +76,7 @@ metadata:
   name: gpu                          # the same name as in the XFleet
 spec:
   hub:
-    host: fleet.hub.wxops.internal
+    host: fleet.wxops.internal
     address: 198.51.100.10           # needed before any fleet name resolves
   gatewayClassName: traefik
 ```

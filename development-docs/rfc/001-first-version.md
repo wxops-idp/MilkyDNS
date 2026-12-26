@@ -29,6 +29,16 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 
 Crossplane runs the function again about every minute.
 
+**Fixed for v0.1.0**
+
+- **Namespace:** everything MilkyDNS creates for itself, its certificate and the fleet CA live in `milkydns-system`. The install manifest creates it, since the
+  certificate must be there before the `XCluster`.
+- **The hub's address** is `fleet.<zone>`, whichever cluster is the hub. `fleet` is therefore refused as a cluster name.
+- **A gateway's address is an IP**, v4 or v6. A load balancer that only has a hostname, as on AWS, is not supported yet: it needs a fixed IP in front.
+- **The gateway's port can be chosen.** From Traefik's documentation, all `Gateway`s on one port must ask for client certificates in the same way, or the newer
+  ones are refused. A public site served through Gateway API on the same port would conflict; through `Ingress` it does not
+  ([tested](../../poc/caller-check/README.md)). Such a cluster gives MilkyDNS a port of its own.
+
 **When something is wrong**
 
 | Situation | Behaviour |
@@ -66,6 +76,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 **Phase 1 — `XFleet` and `XCluster`, certificates by hand**
 
+- [ ] Shared Traefik — a public site through Gateway API keeps working when MilkyDNS has its own port, and the conflict is reported when it does not.
 - [ ] `XFleet` serves its file — a client without a fleet certificate is refused.
 - [ ] `XCluster` joins — a pod's plain HTTP call reaches the peer's gateway over mTLS, the service's name still in Host. The same for a gRPC call.
 - [ ] Availability — a peer switched off, one with a wrong certificate and one that is back each show the right state and reason.
