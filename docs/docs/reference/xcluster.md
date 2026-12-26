@@ -30,6 +30,9 @@ spec:
   hub:
     host: fleet.wxops.internal
     address: 198.51.100.10
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik
 ```
 
 <!-- /example -->
@@ -43,7 +46,7 @@ In this cluster, in `milkydns-system`:
 | Secret `milkydns-cluster-tls` | this cluster's certificate and key, in `tls.crt` and `tls.key` |
 | ConfigMap `milkydns-fleet-ca` | the fleet CA's certificate, in `ca.crt` |
 
-The certificate names the cluster, `spiffe://<trust domain>/cluster/<name>`, exactly as `metadata.name` does. On the hub, the `XFleet` must list that name.
+[Join a cluster](../guides/join-a-cluster.md) shows how to make them. The certificate names the cluster, `spiffe://<trust domain>/cluster/<name>`, exactly as `metadata.name` does. On the hub, the `XFleet` must list that name.
 
 ## Fields
 
@@ -56,6 +59,13 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 | `spec.hub` | object | **required** | Where the member list is pulled from, about every minute. | — |
 | `spec.hub.host` | string | **required**; pattern `^fleet\.[a-z0-9.-]+$`; ≤ 110 chars | The hub's name, fleet.&lt;zone&gt;: the XFleet shows it as status.host. The hub must prove this name with its certificate. | — |
 | `spec.hub.address` | string | **required**; ≤ 45 chars; rule: an IP address, v4 or v6: no name of the fleet can be resolved before joining it | The IP address of the hub's gateway, called on port 443. | — |
+| `spec.routes` | string | default `GatewayAPI`; one of `GatewayAPI`, `IngressRoute` | How this cluster's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. The other clusters need not choose the same. | — |
+| `spec.className` | string | default `traefik`; ≤ 63 chars | This cluster's GatewayClass. | The Gateway. Not used by IngressRoute. |
+| `spec.gatewayServiceRef` | object | **required** | The Service in front of this cluster's Traefik. Its pods call port 80 of its ClusterIP to reach other clusters, which call port 443. | The answer of the fleet's DNS. |
+| `spec.gatewayServiceRef.namespace` | string | **required**; ≤ 63 chars | The Service's namespace. | — |
+| `spec.gatewayServiceRef.name` | string | **required**; ≤ 63 chars | The Service's name. | — |
+| `spec.dns` | object |  | The CoreDNS that answers the fleet's names in this cluster. | — |
+| `spec.dns.image` | string | default `registry.k8s.io/coredns/coredns:v1.14.2`; ≤ 500 chars | Its image. | The Deployment. |
 
 <!-- /fields -->
 
@@ -72,6 +82,7 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 | `status.members` | []object | The last list that was accepted. It stays in use while the hub cannot be reached. |
 | `status.members[].name` | string | The cluster's name. |
 | `status.members[].address` | string | The IP address of its gateway. Empty for a cluster that only calls others. |
+| `status.dnsAddress` | string | Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once. |
 | `status.certificate` | object | This cluster's certificate. |
 | `status.certificate.expires` | string (date-time) | When it stops working. From then on this cluster is cut off, both ways. |
 | `status.certificate.expiresSoon` | boolean | Renew it now: a third of its life is left, or 30 days if that is less. |
@@ -94,3 +105,5 @@ kubectl describe xcluster <name>
 | `Joined=False` | `NeverPulled` | the hub was never reached: see `HubReachable` |
 | `Joined=False` | `NotListed` | the `XFleet` does not list this cluster, or no longer does |
 | `HubReachable=False` | `PullFailed` | the message says why |
+| `RoutesReady=True` | `Rendered` | pods can call other clusters by name |
+| `RoutesReady=False` | `Waiting`, `CannotRender` | the message says for what; what already ran is kept |

@@ -2,7 +2,7 @@
 title: Writing docs
 parent: Guides
 description: "How to write pages for this docs site in plain Markdown that renders the same on GitHub and on the site."
-nav_order: 1
+nav_order: 9
 ---
 
 # Writing docs

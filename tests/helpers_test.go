@@ -91,3 +91,14 @@ func as(t *testing.T, certificate, address string) *http.Client {
 			return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(address, "443"))
 		}}}
 }
+
+// request asks for one name in TLS, and another in Host.
+func request(t *testing.T, url, host string) *http.Request {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Host = host
+	return r
+}

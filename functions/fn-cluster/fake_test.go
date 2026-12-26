@@ -103,7 +103,17 @@ type scene struct {
 	crt, key []byte
 	ca       []byte
 	port     string
+
+	noTraefik bool
+	observed  map[string]string
 }
+
+const (
+	service = `{"apiVersion":"v1","kind":"Service","metadata":{"name":"traefik","namespace":"edge"},"spec":{"clusterIP":"10.96.0.7","selector":{"app":"traefik"},
+  "ports":[{"name":"web","port":80,"targetPort":"web","protocol":"TCP"},{"name":"websecure","port":443,"targetPort":"websecure","protocol":"TCP"}]}}`
+	endpoints = `{"apiVersion":"discovery.k8s.io/v1","kind":"EndpointSlice","metadata":{"name":"traefik-x","namespace":"edge"},
+  "ports":[{"name":"web","port":8000},{"name":"websecure","port":8443}]}`
+)
 
 func (s scene) run(t *testing.T) *fnv1.RunFunctionResponse {
 	t.Helper()
@@ -112,6 +122,14 @@ func (s scene) run(t *testing.T) *fnv1.RunFunctionResponse {
 		Desired:           &fnv1.State{Composite: &fnv1.Resource{Resource: resource.MustStructJSON(s.xr)}},
 		RequiredResources: map[string]*fnv1.Resources{caKey: {}},
 		Credentials:       map[string]*fnv1.Credentials{},
+	}
+	if !s.noTraefik {
+		req.RequiredResources[serviceKey] = &fnv1.Resources{Items: []*fnv1.Resource{{Resource: resource.MustStructJSON(service)}}}
+		req.RequiredResources[slicesKey] = &fnv1.Resources{Items: []*fnv1.Resource{{Resource: resource.MustStructJSON(endpoints)}}}
+	}
+	req.Observed.Resources = map[string]*fnv1.Resource{}
+	for n, o := range s.observed {
+		req.Observed.Resources[n] = &fnv1.Resource{Resource: resource.MustStructJSON(o)}
 	}
 	if s.ca != nil {
 		b, _ := json.Marshal(map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "data": map[string]string{"ca.crt": string(s.ca)}})

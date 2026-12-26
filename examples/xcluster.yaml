@@ -7,3 +7,6 @@ spec:
   hub:
     host: fleet.wxops.internal
     address: 198.51.100.10
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik

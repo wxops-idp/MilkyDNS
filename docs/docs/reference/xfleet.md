@@ -63,7 +63,7 @@ Every field, as `kubectl explain xfleet.spec --recursive` shows it on a cluster.
 | `spec.healthCheck` | object |  | How the clusters check that they can reach each other. | — |
 | `spec.healthCheck.timeout` | string | default `2s`; pattern `^([1-9]|10)s$` | How long a cluster waits for a peer's gateway: 1s to 10s. | The fleet file. |
 | `spec.clusters` | []object | **required**; 1–100 items; each `name` once | The members. A cluster that is not listed reaches nobody and is let in by nobody. | The fleet file. |
-| `spec.clusters[].name` | string | **required**; pattern `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`; ≤ 63 chars; rule: fleet.&lt;zone&gt; is the hub's own name | The cluster's name: in DNS, in its certificate and in its XCluster. Never give it to another cluster. | — |
+| `spec.clusters[].name` | string | **required**; pattern `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`; ≤ 50 chars; rule: fleet.&lt;zone&gt; is the hub's own name | The cluster's name: in DNS, in its certificate and in its XCluster. Never give it to another cluster. | — |
 | `spec.clusters[].gateway` | object |  | Where the other clusters reach it, on port 443. Leave it out for a cluster that only calls others. | — |
 | `spec.clusters[].gateway.address` | string | **required**; ≤ 45 chars; rule: an IP address, v4 or v6: a hostname is not supported | The IP address of its gateway, v4 or v6. | — |
 | `spec.routes` | string | default `GatewayAPI`; one of `GatewayAPI`, `IngressRoute` | How the hub's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. Each cluster chooses for itself. | — |

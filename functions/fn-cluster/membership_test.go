@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	xcluster = `{"apiVersion":"wxops.cloud/v1alpha1","kind":"XCluster","metadata":{"name":"gpu"},"spec":{"hub":{"host":"fleet.wxops.internal","address":"127.0.0.1"}}}`
-	gpuID    = "spiffe://wxops.internal/cluster/gpu"
+	xcluster = `{"apiVersion":"wxops.cloud/v1alpha1","kind":"XCluster","metadata":{"name":"gpu"},"spec":{"hub":{"host":"fleet.wxops.internal","address":"127.0.0.1"},
+  "routes":"GatewayAPI","className":"traefik","gatewayServiceRef":{"namespace":"edge","name":"traefik"}}}`
+	gpuID = "spiffe://wxops.internal/cluster/gpu"
 )
 
 // fromFleet is the list fn-fleet really writes.
@@ -67,8 +68,22 @@ func TestJoinsWithTheListOfTheHub(t *testing.T) {
 	if s["zone"] != "wxops.internal" || s["revision"] != "9acb8a48a3d1" || len(members) != 2 || members[1].(map[string]any)["address"] != "203.0.113.20" {
 		t.Errorf("status = %v", s)
 	}
-	if ttl := rsp.GetMeta().GetTtl().AsDuration(); ttl != time.Minute {
-		t.Errorf("runs again after %s, want a minute", ttl)
+}
+
+func TestRunsEveryMinuteOnceAllIsWell(t *testing.T) {
+	s := member(t, fromFleet(t))
+	s.observed = map[string]string{}
+	for n := range s.run(t).GetDesired().GetResources() {
+		s.observed[n] = `{"apiVersion":"v1","kind":"X","spec":{"clusterIP":"10.96.0.9"},"status":{"conditions":[{"type":"Available","status":"True"},{"type":"Programmed","status":"True"}],
+		  "parents":[{"conditions":[{"type":"Accepted","status":"True"}]}]}}`
+	}
+	rsp := s.run(t)
+	is(t, rsp, "RoutesReady", "Rendered", yes)
+	if ttl := rsp.GetMeta().GetTtl().AsDuration(); ttl != time.Minute || rsp.GetDesired().GetComposite().GetReady() != fnv1.Ready_READY_TRUE {
+		t.Errorf("runs again after %s, ready %s", ttl, rsp.GetDesired().GetComposite().GetReady())
+	}
+	if statusOf(rsp)["dnsAddress"] != "10.96.0.9" {
+		t.Errorf("status = %v", statusOf(rsp))
 	}
 }
 

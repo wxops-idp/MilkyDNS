@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-func xfleet(t *testing.T, routes string) string {
+// xfleet lists a, gpu and whatever is added.
+func xfleet(t *testing.T, routes string, more ...string) string {
 	return `
 apiVersion: wxops.cloud/v1alpha1
 kind: XFleet
@@ -21,7 +22,7 @@ spec:
   clusters:
     - name: a
     - name: gpu
-      gateway: {address: ` + read(t, "gpu.address") + `}
+      gateway: {address: ` + read(t, "gpu.address") + `}` + strings.Join(more, "") + `
   routes: ` + routes + `
   gatewayServiceRef: {namespace: traefik, name: traefik}
 `

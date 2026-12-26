@@ -127,7 +127,7 @@ func Pull(ctx context.Context, id Identity, host, address string) (File, error) 
 	return ParseFile(b, host)
 }
 
-var label = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+var label = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?$`)
 
 // ParseFile accepts only a list this function can use safely: its names end up in routes and in DNS.
 func ParseFile(b []byte, host string) (File, error) {

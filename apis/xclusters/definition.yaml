@@ -17,6 +17,8 @@ spec:
         - {name: Joined, type: string, jsonPath: ".status.conditions[?(@.type=='Joined')].status"}
         - {name: Hub, type: string, jsonPath: ".status.conditions[?(@.type=='HubReachable')].status"}
         - {name: Revision, type: string, jsonPath: .status.revision}
+        - {name: Routes, type: string, jsonPath: ".status.conditions[?(@.type=='RoutesReady')].status"}
+        - {name: DNS, type: string, jsonPath: .status.dnsAddress}
         - {name: Certificate, type: date, jsonPath: .status.certificate.expires}
       schema:
         openAPIV3Schema:
@@ -25,7 +27,7 @@ spec:
           properties:
             spec:
               type: object
-              required: [hub]
+              required: [hub, gatewayServiceRef]
               description: >-
                 This cluster's membership of a fleet; its name is the cluster's name in the XFleet. Its certificate is the Secret milkydns-cluster-tls, and the
                 fleet CA the ConfigMap milkydns-fleet-ca, both in milkydns-system: store them first.
@@ -47,6 +49,43 @@ spec:
                         - rule: isIP(self)
                           message: "an IP address, v4 or v6: no name of the fleet can be resolved before joining it"
                       description: The IP address of the hub's gateway, called on port 443.
+                routes:
+                  type: string
+                  default: GatewayAPI
+                  enum: [GatewayAPI, IngressRoute]
+                  description: >-
+                    How this cluster's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. The
+                    other clusters need not choose the same.
+                className:
+                  type: string
+                  default: traefik
+                  maxLength: 63
+                  description: "This cluster's GatewayClass. Written into: the Gateway. Not used by IngressRoute."
+                gatewayServiceRef:
+                  type: object
+                  required: [namespace, name]
+                  description: >-
+                    The Service in front of this cluster's Traefik. Its pods call port 80 of its ClusterIP to reach other clusters, which call port 443. Written
+                    into: the answer of the fleet's DNS.
+                  properties:
+                    namespace:
+                      type: string
+                      maxLength: 63
+                      description: The Service's namespace.
+                    name:
+                      type: string
+                      maxLength: 63
+                      description: The Service's name.
+                dns:
+                  type: object
+                  default: {}
+                  description: The CoreDNS that answers the fleet's names in this cluster.
+                  properties:
+                    image:
+                      type: string
+                      maxLength: 500
+                      default: registry.k8s.io/coredns/coredns:v1.14.2
+                      description: "Its image. Written into: the Deployment."
             status:
               type: object
               properties:
@@ -74,6 +113,9 @@ spec:
                       address:
                         type: string
                         description: The IP address of its gateway. Empty for a cluster that only calls others.
+                dnsAddress:
+                  type: string
+                  description: "Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once."
                 certificate:
                   type: object
                   description: This cluster's certificate.

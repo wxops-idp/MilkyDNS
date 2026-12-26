@@ -60,6 +60,7 @@ To live with:
 
 - **Installing it changes Traefik's own configuration and restarts it.** On k3s that is a `HelmChartConfig`; not tested yet.
 - Traefik calls plugins experimental, and presents local ones as a way to test, so each Traefik upgrade must pass this proof first.
+- With Gateway API, Traefik asks for the client certificate on a listener only once it has a route. `XCluster` always gives it one, which leads nowhere.
 - Traefik reports a route as resolved even when its middleware is missing, so `XServiceExport` must check that itself.
 - Whoever can edit the `Middleware` can change who gets in: the admission policy must protect generated objects.
 - Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).

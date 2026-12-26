@@ -2,15 +2,20 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
+	"net/netip"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/crossplane/function-sdk-go/errors"
 	"github.com/crossplane/function-sdk-go/logging"
 	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
 	"github.com/crossplane/function-sdk-go/request"
+	"github.com/crossplane/function-sdk-go/resource"
+	"github.com/crossplane/function-sdk-go/resource/composed"
 	"github.com/crossplane/function-sdk-go/response"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -24,6 +29,8 @@ const (
 	tlsSecret     = "milkydns-cluster-tls"
 	caName        = "milkydns-fleet-ca"
 	caKey         = "fleet-ca"
+	serviceKey    = "gateway-service"
+	slicesKey     = "gateway-endpoints"
 
 	// soon is when to run again while something is wrong; otherwise it is a minute.
 	soon = 15 * time.Second
@@ -57,15 +64,25 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 		return errors.Wrap(errors.Join(err, errors.New("incomplete")), "cannot read the XCluster's spec")
 	}
 	cluster := oxr.Resource.GetName()
-	ns := namespace
+	ref := deref(xc.Spec.GatewayServiceRef)
 	rsp.Requirements = &fnv1.Requirements{Resources: map[string]*fnv1.ResourceSelector{
-		caKey: {ApiVersion: "v1", Kind: "ConfigMap", Namespace: &ns, Match: &fnv1.ResourceSelector_MatchName{MatchName: caName}},
+		caKey:      byName("v1", "ConfigMap", namespace, caName),
+		serviceKey: byName("v1", "Service", deref(ref.Namespace), deref(ref.Name)),
+		slicesKey: {
+			ApiVersion: "discovery.k8s.io/v1", Kind: "EndpointSlice", Namespace: ref.Namespace,
+			Match: &fnv1.ResourceSelector_MatchLabels{MatchLabels: &fnv1.MatchLabels{Labels: map[string]string{"kubernetes.io/service-name": deref(ref.Name)}}},
+		},
 	}}
 	if _, asked := req.GetRequiredResources()[caKey]; !asked {
 		return nil // Crossplane calls again with it: until then, call nobody and conclude nothing
 	}
 
 	s := f.join(ctx, req, cluster, *xc.Spec.Hub, lastList(xc.Status))
+	status := s.status()
+	if err := f.compose(req, rsp, cluster, *xc.Spec, &s, status); err != nil {
+		return err
+	}
+	ready := resource.ReadyTrue
 	for _, c := range s.conditions {
 		if c.ok {
 			response.ConditionTrue(rsp, c.kind, c.reason).WithMessage(c.message)
@@ -73,14 +90,130 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 		}
 		response.ConditionFalse(rsp, c.kind, c.reason).WithMessage(c.message)
 		rsp.GetMeta().Ttl = durationpb.New(soon)
+		if c.kind != "HubReachable" { // without the hub, this cluster works on
+			ready = resource.ReadyFalse
+		}
 	}
 
 	dxr, err := request.GetDesiredCompositeResource(req)
 	if err != nil {
 		return errors.Wrap(err, "cannot get the desired XCluster")
 	}
-	dxr.Resource.Object["status"] = s.status()
+	dxr.Resource.Object["status"], dxr.Ready = status, ready
 	return errors.Wrap(response.SetDesiredCompositeResource(rsp, dxr), "cannot set the XCluster's status")
+}
+
+// compose renders the gateway, the DNS and the peers of the list in use, and says whether they are ready.
+func (f *Function) compose(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse, cluster string, spec v1alpha1.XClusterSpec, s *membership, status map[string]any) error {
+	required, err := request.GetRequiredResources(req)
+	if err != nil {
+		return errors.Wrap(err, "cannot read this cluster's Traefik")
+	}
+	observed, err := request.GetObservedComposedResources(req)
+	if err != nil {
+		return errors.Wrap(err, "cannot get the observed resources")
+	}
+	desired, err := request.GetDesiredComposedResources(req)
+	if err != nil {
+		return errors.Wrap(err, "cannot get the desired resources")
+	}
+	say := func(reason, message string, ok bool) {
+		s.conditions = append(s.conditions, condition{kind: "RoutesReady", reason: reason, message: message, ok: ok})
+	}
+
+	ref := deref(spec.GatewayServiceRef)
+	traefik, problem := readTraefik(deref(ref.Namespace), deref(ref.Name), only(required[serviceKey]), objectsOf(required[slicesKey]), portsBefore(observed), 80, 443)
+	if _, err := netip.ParseAddr(traefik.ClusterIP); problem == "" && err != nil {
+		problem = fmt.Sprintf("Service %s/%s has no ClusterIP: pods need one to call", deref(ref.Namespace), deref(ref.Name))
+	}
+	ca := ""
+	if cm := only(required[caKey]); cm != nil {
+		ca, _, _ = unstructured.NestedString(cm, "data", "ca.crt")
+	}
+	switch {
+	case s.file.Zone == "":
+		say("NotJoined", "there is no member list yet", false)
+	case problem != "" || ca == "":
+		if problem == "" {
+			problem = "the fleet CA is missing"
+		}
+		// What already runs stays: a Service or a CA that is missing for a moment must not cut the cluster off.
+		for n, o := range observed {
+			desired[n] = &resource.DesiredComposed{Resource: keep(o), Ready: resource.ReadyFalse}
+		}
+		say("CannotRender", problem, false)
+	default:
+		objects := Render(cluster, spec, s.file, traefik, ca)
+		waiting := ""
+		for _, n := range slices.Sorted(maps.Keys(objects)) {
+			cd := composed.New()
+			cd.Object = objects[n]
+			why := notReady(n, observed)
+			if waiting == "" {
+				waiting = why
+			}
+			desired[resource.Name(n)] = &resource.DesiredComposed{Resource: cd, Ready: readyIf(why == "")}
+		}
+		if waiting == "" {
+			say("Rendered", "", true)
+		} else {
+			say("Waiting", waiting, false)
+		}
+	}
+	if o, ok := observed["dns-service"]; ok {
+		if ip, _, _ := unstructured.NestedString(o.Resource.Object, "spec", "clusterIP"); ip != "" {
+			status["dnsAddress"] = ip
+		}
+	}
+	return errors.Wrap(response.SetDesiredComposedResources(rsp, desired), "cannot set the desired resources")
+}
+
+func readyIf(ok bool) resource.Ready {
+	if ok {
+		return resource.ReadyTrue
+	}
+	return resource.ReadyFalse
+}
+
+// portsBefore are the ports the Gateway already uses, for when Traefik has no running pod to ask.
+func portsBefore(observed map[resource.Name]resource.ObservedComposed) map[int64]int64 {
+	gw, ok := observed["gateway"]
+	if !ok {
+		return nil
+	}
+	out := map[int64]int64{}
+	listeners, _, _ := unstructured.NestedSlice(gw.Resource.Object, "spec", "listeners")
+	for _, l := range listeners {
+		m, _ := l.(map[string]any)
+		out[map[any]int64{"pods": 80, "members": 443}[m["name"]]] = number(m["port"])
+	}
+	return out
+}
+
+// notReady says why an object is not ready yet, or "".
+func notReady(n string, observed map[resource.Name]resource.ObservedComposed) string {
+	o, ok := observed[resource.Name(n)]
+	if !ok {
+		return "creating " + n
+	}
+	obj := o.Resource.Object
+	switch {
+	case n == "dns-server" && !hasCondition(obj, "Available", "status", "conditions"):
+		return "the fleet's DNS is not running yet"
+	case n == "gateway":
+		if why := refused(obj); why != "" {
+			return "Traefik refuses the gateway: " + why
+		}
+		if !hasCondition(obj, "Programmed", "status", "conditions") {
+			return "Traefik has not taken the gateway yet"
+		}
+	case strings.HasSuffix(n, "-httproute"):
+		parents, _, _ := unstructured.NestedSlice(obj, "status", "parents")
+		if !slices.ContainsFunc(parents, func(p any) bool { m, _ := p.(map[string]any); return hasCondition(m, "Accepted", "conditions") }) {
+			return "Traefik has not accepted " + n + " yet"
+		}
+	}
+	return ""
 }
 
 type condition struct {
@@ -107,8 +240,8 @@ func (f *Function) join(ctx context.Context, req *fnv1.RunFunctionRequest, clust
 		return notJoined("NoCertificate", fmt.Sprintf("store this cluster's certificate in Secret %s/%s", namespace, tlsSecret))
 	}
 	ca := ""
-	if required, err := request.GetRequiredResources(req); err == nil && len(required[caKey]) == 1 {
-		ca, _, _ = unstructured.NestedString(required[caKey][0].Resource.Object, "data", "ca.crt")
+	if required, err := request.GetRequiredResources(req); err == nil && only(required[caKey]) != nil {
+		ca, _, _ = unstructured.NestedString(only(required[caKey]), "data", "ca.crt")
 	}
 	if ca == "" {
 		return notJoined("NoFleetCA", fmt.Sprintf("store the fleet CA in ConfigMap %s/%s, as ca.crt", namespace, caName))
@@ -176,20 +309,4 @@ func lastList(s *v1alpha1.XClusterStatus) File {
 		f.Clusters = append(f.Clusters, Member{Name: deref(m.Name), Address: deref(m.Address)})
 	}
 	return f
-}
-
-func convert(in, out any) error {
-	b, err := json.Marshal(in)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, out)
-}
-
-func deref[T any](p *T) T {
-	if p == nil {
-		var zero T
-		return zero
-	}
-	return *p
 }

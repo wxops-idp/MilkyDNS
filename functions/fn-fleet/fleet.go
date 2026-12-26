@@ -64,14 +64,6 @@ func NewFile(spec v1alpha1.XFleetSpec) (File, error) {
 	return f, nil
 }
 
-// Traefik is what the hub's Traefik Service says about the way in.
-type Traefik struct {
-	Namespace  string
-	Selector   map[string]any // its pods
-	Port       int64          // behind 443
-	EntryPoint string         // Traefik's name for it
-}
-
 type object = map[string]any
 
 // Render returns every object of the hub, by the name Crossplane keeps it under.
@@ -134,7 +126,7 @@ func Render(spec v1alpha1.XFleetSpec, f File, t Traefik, ca string) (map[string]
 			"clientAuth": object{"clientAuthType": "RequireAndVerifyClientCert", "secretNames": []any{name}},
 		}}
 		out["ingressroute"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "IngressRoute", "metadata": meta(labels), "spec": object{
-			"entryPoints": []any{t.EntryPoint},
+			"entryPoints": []any{t.Ways[443].EntryPoint},
 			"routes": []any{object{
 				"kind": "Rule", "match": fmt.Sprintf("Host(`%s`) && Path(`%s`)", host, path),
 				"services": []any{object{"name": name, "port": int64(80)}},
@@ -147,7 +139,7 @@ func Render(spec v1alpha1.XFleetSpec, f File, t Traefik, ca string) (map[string]
 		"gatewayClassName": deref(spec.ClassName),
 		"tls":              object{"frontend": object{"default": object{"validation": object{"caCertificateRefs": []any{object{"group": "", "kind": "ConfigMap", "name": caName}}}}}},
 		"listeners": []any{object{
-			"name": "fleet", "protocol": "HTTPS", "port": t.Port, "hostname": host,
+			"name": "fleet", "protocol": "HTTPS", "port": t.Ways[443].Port, "hostname": host,
 			"tls":           object{"mode": "Terminate", "certificateRefs": []any{object{"group": "", "kind": "Secret", "name": tlsSecret}}},
 			"allowedRoutes": object{"namespaces": object{"from": "Same"}},
 		}},
@@ -168,12 +160,4 @@ func Host(zone string) string { return "fleet." + zone }
 
 func meta(labels object) object {
 	return object{"name": name, "namespace": namespace, "labels": labels}
-}
-
-func deref[T any](p *T) T {
-	if p == nil {
-		var zero T
-		return zero
-	}
-	return *p
 }

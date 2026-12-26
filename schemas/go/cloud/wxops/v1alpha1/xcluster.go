@@ -68,6 +68,24 @@ func (e XClusterSpecCrossplaneCompositionUpdatePolicy) Valid() bool {
 	}
 }
 
+// Defines values for XClusterSpecRoutes.
+const (
+	XClusterSpecRoutesGatewayAPI   XClusterSpecRoutes = "GatewayAPI"
+	XClusterSpecRoutesIngressRoute XClusterSpecRoutes = "IngressRoute"
+)
+
+// Valid indicates whether the value is a known member of the XClusterSpecRoutes enum.
+func (e XClusterSpecRoutes) Valid() bool {
+	switch e {
+	case XClusterSpecRoutesGatewayAPI:
+		return true
+	case XClusterSpecRoutesIngressRoute:
+		return true
+	default:
+		return false
+	}
+}
+
 // CloudWxopsV1Alpha1XCluster defines model for cloud.wxops.v1alpha1.XCluster.
 type CloudWxopsV1Alpha1XCluster = XCluster
 
@@ -118,6 +136,21 @@ type XClusterSpecCrossplane struct {
 	ResourceRefs                *[]XClusterSpecCrossplaneResourceRefsItem          `json:"resourceRefs,omitempty"`
 }
 
+// XClusterSpecDNS The CoreDNS that answers the fleet's names in this cluster.
+type XClusterSpecDNS struct {
+	// Image Its image. Written into: the Deployment.
+	Image *string `json:"image,omitempty"`
+}
+
+// XClusterSpecGatewayServiceRef The Service in front of this cluster's Traefik. Its pods call port 80 of its ClusterIP to reach other clusters, which call port 443. Written into: the answer of the fleet's DNS.
+type XClusterSpecGatewayServiceRef struct {
+	// Name The Service's name.
+	Name *string `json:"name,omitempty"`
+
+	// Namespace The Service's namespace.
+	Namespace *string `json:"namespace,omitempty"`
+}
+
 // XClusterSpecHub Where the member list is pulled from, about every minute.
 type XClusterSpecHub struct {
 	// Address The IP address of the hub's gateway, called on port 443.
@@ -127,13 +160,28 @@ type XClusterSpecHub struct {
 	Host *string `json:"host,omitempty"`
 }
 
+// XClusterSpecRoutes How this cluster's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. The other clusters need not choose the same.
+type XClusterSpecRoutes string
+
 // XClusterSpec This cluster's membership of a fleet; its name is the cluster's name in the XFleet. Its certificate is the Secret milkydns-cluster-tls, and the fleet CA the ConfigMap milkydns-fleet-ca, both in milkydns-system: store them first.
 type XClusterSpec struct {
+	// ClassName This cluster's GatewayClass. Written into: the Gateway. Not used by IngressRoute.
+	ClassName *string `json:"className,omitempty"`
+
 	// Crossplane Configures how Crossplane will reconcile this composite resource
 	Crossplane *XClusterSpecCrossplane `json:"crossplane,omitempty"`
 
+	// DNS The CoreDNS that answers the fleet's names in this cluster.
+	DNS *XClusterSpecDNS `json:"dns,omitempty"`
+
+	// GatewayServiceRef The Service in front of this cluster's Traefik. Its pods call port 80 of its ClusterIP to reach other clusters, which call port 443. Written into: the answer of the fleet's DNS.
+	GatewayServiceRef *XClusterSpecGatewayServiceRef `json:"gatewayServiceRef,omitempty"`
+
 	// Hub Where the member list is pulled from, about every minute.
 	Hub *XClusterSpecHub `json:"hub,omitempty"`
+
+	// Routes How this cluster's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. The other clusters need not choose the same.
+	Routes *XClusterSpecRoutes `json:"routes,omitempty"`
 }
 
 // XClusterStatusCertificate This cluster's certificate.
@@ -171,6 +219,9 @@ type XClusterStatus struct {
 
 	// Conditions Conditions of the resource.
 	Conditions *[]XClusterStatusConditionsItem `json:"conditions,omitempty"`
+
+	// DNSAddress Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once.
+	DNSAddress *string `json:"dnsAddress,omitempty"`
 
 	// HealthCheckTimeout How long to wait for a peer's gateway, from the list.
 	HealthCheckTimeout *string `json:"healthCheckTimeout,omitempty"`
