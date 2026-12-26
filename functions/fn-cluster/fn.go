@@ -79,6 +79,17 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 
 	s := f.join(ctx, req, cluster, *xc.Spec.Hub, lastList(xc.Status))
 	status := s.status()
+	if s.file.Zone != "" {
+		problem := ""
+		if s.problem != "" {
+			problem = "this cluster cannot call: " + s.problem
+		}
+		seen := checkPeers(ctx, s.identity, problem, cluster, f.port, s.file, lastPeers(xc.Status), f.now())
+		status["peers"] = peerStatus(seen)
+		if slices.ContainsFunc(seen, func(p Peer) bool { return p.State == available && p.Failures > 0 }) {
+			rsp.GetMeta().Ttl = durationpb.New(soon) // to know soon whether it was only once
+		}
+	}
 	if err := f.compose(req, rsp, cluster, *xc.Spec, &s, status); err != nil {
 		return err
 	}
@@ -225,12 +236,16 @@ type condition struct {
 type membership struct {
 	file       File
 	identity   *Identity
+	problem    string // why the identity cannot be used, or ""
 	conditions []condition
 }
 
 func (f *Function) join(ctx context.Context, req *fnv1.RunFunctionRequest, cluster string, hub v1alpha1.XClusterSpecHub, last File) membership {
 	m := membership{file: last}
 	notJoined := func(reason, message string) membership {
+		if reason != "NotListed" && reason != "NeverPulled" {
+			m.problem = message
+		}
 		m.conditions = append(m.conditions, condition{kind: "Joined", reason: reason, message: message})
 		return m
 	}
@@ -260,7 +275,7 @@ func (f *Function) join(ctx context.Context, req *fnv1.RunFunctionRequest, clust
 	}
 	if err != nil {
 		f.log.Info("cannot pull the list", "cluster", cluster, "error", err)
-		m.conditions = append(m.conditions, condition{kind: "HubReachable", reason: "PullFailed", message: err.Error()})
+		m.conditions = append(m.conditions, condition{kind: "HubReachable", reason: "PullFailed", message: plain(err)})
 		if !last.Lists(cluster) {
 			return notJoined("NeverPulled", "the member list was never pulled")
 		}
@@ -295,6 +310,33 @@ func (m membership) status() map[string]any {
 		s["certificate"] = map[string]any{"expires": m.identity.Expires.UTC().Format(time.RFC3339), "expiresSoon": m.identity.ExpiresSoon}
 	}
 	return s
+}
+
+func peerStatus(peers []Peer) []any {
+	out := make([]any, 0, len(peers))
+	for _, p := range peers {
+		e := map[string]any{"name": p.Name, "state": p.State, "since": p.Since}
+		if p.Reason != "" {
+			e["reason"], e["failures"] = p.Reason, int64(p.Failures)
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func lastPeers(s *v1alpha1.XClusterStatus) map[string]Peer {
+	out := map[string]Peer{}
+	if s == nil {
+		return out
+	}
+	for _, p := range deref(s.Peers) {
+		last := Peer{Name: deref(p.Name), State: deref(p.State), Reason: deref(p.Reason), Failures: deref(p.Failures)}
+		if p.Since != nil {
+			last.Since = p.Since.UTC().Format(time.RFC3339)
+		}
+		out[last.Name] = last
+	}
+	return out
 }
 
 // lastList is the list this cluster accepted before, from its own status.

@@ -212,6 +212,24 @@ type XClusterStatusMembersItem struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// XClusterStatusPeersItem defines model for .
+type XClusterStatusPeersItem struct {
+	// Failures Failed calls in a row, counted up to 2. An available peer becomes Unavailable at the second.
+	Failures *int `json:"failures,omitempty"`
+
+	// Name The cluster's name.
+	Name *string `json:"name,omitempty"`
+
+	// Reason What went wrong in the last call.
+	Reason *string `json:"reason,omitempty"`
+
+	// Since When the state last changed.
+	Since *time.Time `json:"since,omitempty"`
+
+	// State Available: the secure connection works. Unavailable: it does not, see reason. NoGateway: it only calls others. It says nothing about the services behind the gateway, and changes no route.
+	State *string `json:"state,omitempty"`
+}
+
 // XClusterStatus defines model for .
 type XClusterStatus struct {
 	// Certificate This cluster's certificate.
@@ -228,6 +246,9 @@ type XClusterStatus struct {
 
 	// Members The last list that was accepted. It stays in use while the hub cannot be reached.
 	Members *[]XClusterStatusMembersItem `json:"members,omitempty"`
+
+	// Peers The other members, as this cluster sees them. It calls each gateway about every minute.
+	Peers *[]XClusterStatusPeersItem `json:"peers,omitempty"`
 
 	// Revision The revision of the list in use. The same as the XFleet's when this cluster is up to date.
 	Revision *string `json:"revision,omitempty"`

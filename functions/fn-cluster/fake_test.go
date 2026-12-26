@@ -71,14 +71,26 @@ const year = 365 * 24 * time.Hour
 // gateway is a TLS server on 127.0.0.1 that proves the names given and asks for a certificate of the authority. It returns its port.
 func (a authority) gateway(h http.Handler, dns ...string) string {
 	a.t.Helper()
+	return a.gatewayAt("127.0.0.1:0", a, h, dns...)
+}
+
+// gatewayAt is the same at a given address, and may ask for a certificate of another authority than its own.
+func (a authority) gatewayAt(address string, asks authority, h http.Handler, dns ...string) string {
+	a.t.Helper()
+	l, err := net.Listen("tcp", address)
+	if err != nil {
+		a.t.Fatal(err)
+	}
 	crt, key := a.sign("", year, dns...)
 	pair, err := tls.X509KeyPair(crt, key)
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	pool := x509.NewCertPool()
-	pool.AddCert(a.cert)
+	pool.AddCert(asks.cert)
 	s := httptest.NewUnstartedServer(h)
+	_ = s.Listener.Close()
+	s.Listener = l
 	s.Config.ErrorLog = log.New(io.Discard, "", 0)
 	s.TLS = &tls.Config{Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool, MinVersion: tls.VersionTLS12}
 	s.StartTLS()

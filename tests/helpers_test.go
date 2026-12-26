@@ -60,6 +60,18 @@ func eventually(t *testing.T, within time.Duration, want string, ask func() stri
 	t.Fatalf("after %s: got %q, want %q", within, got, want)
 }
 
+// peer runs kubectl against the cluster gpu.
+func peer(t *testing.T, args ...string) string {
+	t.Helper()
+	return kubectl(t, append([]string{"--kubeconfig", filepath.Join(setup, "gpu.kubeconfig")}, args...)...)
+}
+
+// nudge makes Crossplane run an XCluster's function now, where the test is not about how long that takes.
+func nudge(t *testing.T, name string) {
+	t.Helper()
+	kubectl(t, "annotate", "xcluster", name, "--overwrite", "test/nudge="+time.Now().Format(time.RFC3339Nano))
+}
+
 func field(t *testing.T, object, path string) func() string {
 	return func() string { t.Helper(); return kubectl(t, "get", object, "-o", "jsonpath={"+path+"}") }
 }

@@ -113,6 +113,30 @@ spec:
                       address:
                         type: string
                         description: The IP address of its gateway. Empty for a cluster that only calls others.
+                peers:
+                  type: array
+                  description: The other members, as this cluster sees them. It calls each gateway about every minute.
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        description: The cluster's name.
+                      state:
+                        type: string
+                        description: >-
+                          Available: the secure connection works. Unavailable: it does not, see reason. NoGateway: it only calls others. It says nothing about the
+                          services behind the gateway, and changes no route.
+                      reason:
+                        type: string
+                        description: What went wrong in the last call.
+                      since:
+                        type: string
+                        format: date-time
+                        description: When the state last changed.
+                      failures:
+                        type: integer
+                        description: Failed calls in a row, counted up to 2. An available peer becomes Unavailable at the second.
                 dnsAddress:
                   type: string
                   description: "Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once."

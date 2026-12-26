@@ -28,7 +28,7 @@ func fromFleet(t *testing.T) string {
 }
 
 func remembering(list string) string {
-	return strings.Replace(xcluster, `"spec"`, `"status":{"zone":"wxops.internal","trustDomain":"wxops.internal","revision":"old","healthCheckTimeout":"2s","members":`+list+`},"spec"`, 1)
+	return strings.Replace(xcluster, `"spec"`, `"status":{"zone":"wxops.internal","trustDomain":"wxops.internal","revision":"old","healthCheckTimeout":"50ms","members":`+list+`},"spec"`, 1)
 }
 
 func is(t *testing.T, rsp *fnv1.RunFunctionResponse, kind, reason string, status fnv1.Status) string {

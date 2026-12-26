@@ -82,12 +82,34 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 | `status.members` | []object | The last list that was accepted. It stays in use while the hub cannot be reached. |
 | `status.members[].name` | string | The cluster's name. |
 | `status.members[].address` | string | The IP address of its gateway. Empty for a cluster that only calls others. |
+| `status.peers` | []object | The other members, as this cluster sees them. It calls each gateway about every minute. |
+| `status.peers[].name` | string | The cluster's name. |
+| `status.peers[].state` | string | Available: the secure connection works. Unavailable: it does not, see reason. NoGateway: it only calls others. It says nothing about the services behind the gateway, and changes no route. |
+| `status.peers[].reason` | string | What went wrong in the last call. |
+| `status.peers[].since` | string (date-time) | When the state last changed. |
+| `status.peers[].failures` | integer | Failed calls in a row, counted up to 2. An available peer becomes Unavailable at the second. |
 | `status.dnsAddress` | string | Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once. |
 | `status.certificate` | object | This cluster's certificate. |
 | `status.certificate.expires` | string (date-time) | When it stops working. From then on this cluster is cut off, both ways. |
 | `status.certificate.expiresSoon` | boolean | Renew it now: a third of its life is left, or 30 days if that is less. |
 
 <!-- /status -->
+
+## Who can be reached
+
+`status.peers` is what this cluster sees of the others:
+
+| State | Meaning |
+|-------|---------|
+| `Available` | the secure connection works |
+| `Unavailable` | it does not; the reason says whether nobody answers, the peer's certificate is wrong, or it refuses this cluster's |
+| `NoGateway` | it only calls others |
+
+It says nothing about the services behind the gateway, and it changes no route. An available peer becomes `Unavailable` after two failed calls in a row.
+
+```bash
+kubectl get xcluster <name> -o jsonpath='{range .status.peers[*]}{.name}{"\t"}{.state}{"\t"}{.reason}{"\n"}{end}'
+```
 
 ## Check it
 
