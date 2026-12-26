@@ -79,7 +79,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 - [x] 1.1 Ground — `make run` gives a control plane with Traefik and a throwaway fleet CA.
 - [x] 1.2 `XFleet` serves its file — a client without a fleet certificate is refused.
-- [ ] 1.3 `XCluster` joins — it shows the members it pulled, and says why when it cannot: no certificate, no hub, not listed.
+- [x] 1.3 `XCluster` joins — it shows the members it pulled, and says why when it cannot: no certificate, no hub, not listed.
 - [ ] 1.4 The way out — a pod's plain HTTP and gRPC calls reach the peer's gateway over mTLS by name, the service's name still in Host; with Gateway API,
   and the same with `IngressRoute`.
 - [ ] 1.5 Availability — a peer switched off, one with a wrong certificate, one that refuses ours and one that is back each show the right state and reason.

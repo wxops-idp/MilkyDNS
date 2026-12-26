@@ -1,0 +1,9 @@
+# In cluster "gpu": join the fleet of the hub at 198.51.100.10. Its certificate and the fleet CA are stored in milkydns-system first.
+apiVersion: wxops.cloud/v1alpha1
+kind: XCluster
+metadata:
+  name: gpu
+spec:
+  hub:
+    host: fleet.wxops.internal
+    address: 198.51.100.10

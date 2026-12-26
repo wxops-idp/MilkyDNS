@@ -1,0 +1,87 @@
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: xclusters.wxops.cloud
+spec:
+  group: wxops.cloud
+  scope: Cluster
+  names:
+    kind: XCluster
+    plural: xclusters
+    categories: [wxops]
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - {name: Joined, type: string, jsonPath: ".status.conditions[?(@.type=='Joined')].status"}
+        - {name: Hub, type: string, jsonPath: ".status.conditions[?(@.type=='HubReachable')].status"}
+        - {name: Revision, type: string, jsonPath: .status.revision}
+        - {name: Certificate, type: date, jsonPath: .status.certificate.expires}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [hub]
+              description: >-
+                This cluster's membership of a fleet; its name is the cluster's name in the XFleet. Its certificate is the Secret milkydns-cluster-tls, and the
+                fleet CA the ConfigMap milkydns-fleet-ca, both in milkydns-system: store them first.
+              properties:
+                hub:
+                  type: object
+                  required: [host, address]
+                  description: Where the member list is pulled from, about every minute.
+                  properties:
+                    host:
+                      type: string
+                      maxLength: 110
+                      pattern: "^fleet\\.[a-z0-9.-]+$"
+                      description: "The hub's name, fleet.<zone>: the XFleet shows it as status.host. The hub must prove this name with its certificate."
+                    address:
+                      type: string
+                      maxLength: 45
+                      x-kubernetes-validations:
+                        - rule: isIP(self)
+                          message: "an IP address, v4 or v6: no name of the fleet can be resolved before joining it"
+                      description: The IP address of the hub's gateway, called on port 443.
+            status:
+              type: object
+              properties:
+                zone:
+                  type: string
+                  description: The fleet's DNS zone, from the list.
+                trustDomain:
+                  type: string
+                  description: The fleet's trust domain, from the list.
+                revision:
+                  type: string
+                  description: The revision of the list in use. The same as the XFleet's when this cluster is up to date.
+                healthCheckTimeout:
+                  type: string
+                  description: How long to wait for a peer's gateway, from the list.
+                members:
+                  type: array
+                  description: The last list that was accepted. It stays in use while the hub cannot be reached.
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        description: The cluster's name.
+                      address:
+                        type: string
+                        description: The IP address of its gateway. Empty for a cluster that only calls others.
+                certificate:
+                  type: object
+                  description: This cluster's certificate.
+                  properties:
+                    expires:
+                      type: string
+                      format: date-time
+                      description: When it stops working. From then on this cluster is cut off, both ways.
+                    expiresSoon:
+                      type: boolean
+                      description: "Renew it now: a third of its life is left, or 30 days if that is less."
