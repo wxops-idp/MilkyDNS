@@ -19,7 +19,7 @@ span clusters, and disallows names there that target one cluster.
   for another cluster while old certificates are valid. `fleet` is taken: `fleet.<zone>` is the hub.
 - In every cluster, our own CoreDNS answers any name of the zone with the local gateway. The gateway decides what exists, not DNS.
 - The cluster's own DNS gets one stub domain, through the distribution's hook where there is one.
-- `<service>.<namespace>.svc.clusterset.local` is kept for services that span clusters, later.
+- `<service>.<namespace>.svc.clusterset.local` is kept for services that span clusters, later ([RFC-003](../rfc/003-one-name-many-clusters.md)).
 
 ## Consequences
 
