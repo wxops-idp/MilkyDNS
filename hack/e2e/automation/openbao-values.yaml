@@ -1,0 +1,7 @@
+# OpenBao for tests only: dev mode keeps everything in memory, unsealed, with a known token. Never like this in production.
+server:
+  dev:
+    enabled: true
+    devRootToken: root
+injector:
+  enabled: false

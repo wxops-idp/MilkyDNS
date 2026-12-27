@@ -33,7 +33,7 @@ PY_TOOLS := pytest coverage ruff pip-audit
 VERSION ?=
 SEMVER  := ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$
 
-.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-setup e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
+.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-setup e2e-automation e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
 
 help: ## list the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  %-15s %s\n", $$1, $$2 }'
@@ -110,6 +110,9 @@ crd-check: ## validate each API's CRD (CEL cost included) against the current cl
 
 e2e-setup: ## after `make run`: a second control plane, gpu, and on both Traefik, a load balancer and a certificate (kind, helm, openssl)
 	hack/e2e/setup.sh
+
+e2e-automation: ## after `make e2e-setup`: cert-manager on both clusters, and OpenBao in dev mode, shared with gpu
+	hack/e2e/automation.sh
 
 e2e-clean: ## remove the peer cluster, the load balancers and the test certificates; `make stop` removes the control plane
 	kind delete cluster --name milkydns-gpu

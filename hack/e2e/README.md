@@ -13,6 +13,10 @@ To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-local
 
 Kubeconfigs, certificates and both gateways' addresses are left in `_output/e2e`.
 
+**Managed certificates:** `make e2e-automation`, before a cluster joins, adds cert-manager and OpenBao. The fleet still starts with certificates signed by hand, because
+that is where every user begins; `automation/renew.sh` prints what moves one cluster. OpenBao runs in dev mode: in memory, with the token `root`, and any cluster that may
+call it could take it over. It is for tests only.
+
 **LoadBalancer Services** get their address from [cloud-provider-kind](https://github.com/kubernetes-sigs/cloud-provider-kind), a real cloud controller for kind. It
 runs in one container, `milkydns-load-balancer`, with access to Docker's socket, and starts one small proxy per Service. It serves every kind cluster on the machine.
 `make e2e-clean` stops it.
