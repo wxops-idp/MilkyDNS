@@ -116,7 +116,10 @@ func due(name string) bool {
 }
 
 func field(t *testing.T, object, path string) func() string {
-	return func() string { t.Helper(); return kubectl(t, "get", object, "-o", "jsonpath={"+path+"}") }
+	return func() string {
+		t.Helper()
+		return kubectl(t, append(append([]string{"get"}, strings.Fields(object)...), "-o", "jsonpath={"+path+"}")...)
+	}
 }
 
 func read(t *testing.T, path ...string) string {

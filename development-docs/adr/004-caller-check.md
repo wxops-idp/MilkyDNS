@@ -22,6 +22,10 @@ Three layers:
 The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
 generates, attach a route to the fleet's gateway, or use a fleet name in another route. Without it, a team could publish a service there with no caller check.
 
+The admission policy asks Kubernetes RBAC who may pass: whoever may `manage` `fleetgateways.wxops.cloud`, a permission that `deploy/crossplane.yaml` gives to Crossplane
+and that stands for no real resource. So it does not depend on the name of a ServiceAccount, and cluster administrators pass, as everywhere. Kubernetes' garbage
+collector and namespace controller pass too. The fleet's gateway takes routes of other namespaces only once the policy is bound.
+
 The plugin reads the certificate Traefik verified in the TLS handshake, never a header. It lets the request through only when the certificate carries exactly
 one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody. The list holds the `allowedClusters` that are still members of the fleet
 ([ADR-007](007-joining-and-certificates.md)).
@@ -64,7 +68,9 @@ To live with:
 - Traefik calls plugins experimental, and presents local ones as a way to test, so each Traefik upgrade must pass this proof first.
 - With Gateway API, Traefik asks for the client certificate on a listener only once it has a route. `XCluster` always gives it one, which leads nowhere.
 - Traefik reports a route as resolved even when its middleware is missing: the call above finds that too.
-- Whoever can edit the `Middleware` can change who gets in: the admission policy must protect generated objects.
+- Whoever can edit the `Middleware` can change who gets in: the admission policy protects every generated route, `Middleware` and trust setting (`tests/guard_test.go`).
+- The policy looks at every route, `Ingress` and `Middleware` of the cluster, and refuses if it cannot decide. A mistake in it would block other teams' routes, so its
+  tests cover those in every shape too.
 - Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).
 
 ## Open: a more mature option

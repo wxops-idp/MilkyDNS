@@ -91,7 +91,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 **Phase 2 — `XServiceExport`** ([step by step](#phase-2-step-by-step))
 
 - [x] 2.1 Ground — the caller check installs with one more Helm values file, on both clusters.
-- [ ] 2.2 The guard — nobody but Crossplane can attach a route to the fleet's gateway, change what MilkyDNS generated, or use a fleet name in another route; Kubernetes
+- [x] 2.2 The guard — nobody but Crossplane can attach a route to the fleet's gateway, change what MilkyDNS generated, or use a fleet name in another route; Kubernetes
   still cleans up.
 - [ ] 2.3 `XServiceExport` — an export says why it is not ready, and is ready only once the caller check has refused a call that it must refuse.
 - [ ] 2.4 The end-to-end path — a pod in `a` calls a service in `gpu` by name, and the other way round; cluster `b`, not allowed, is refused, and so is one that left the

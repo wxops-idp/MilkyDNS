@@ -154,7 +154,9 @@ func (f *Function) compose(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionRe
 		}
 		say("CannotRender", problem, false)
 	default:
-		objects := Render(cluster, spec, s.file, traefik, ca)
+		_, policy := observed["guard"]
+		_, binding := observed["guard-binding"]
+		objects := Render(cluster, spec, s.file, traefik, ca, policy && binding)
 		waiting := ""
 		for _, n := range slices.Sorted(maps.Keys(objects)) {
 			cd := composed.New()
