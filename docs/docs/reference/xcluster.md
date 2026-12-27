@@ -101,6 +101,8 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 
 <!-- /status -->
 
+Changing `routes` in a running cluster replaces every route, and can fail a call or two while it does.
+
 ## Who can be reached
 
 `status.peers` is what this cluster sees of the others:

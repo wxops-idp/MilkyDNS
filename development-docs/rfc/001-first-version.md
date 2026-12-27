@@ -106,9 +106,9 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 3.1 The path — cert-manager in `gpu` gets its certificate from OpenBao on the hub, through MilkyDNS; OpenBao refuses every other name and login.
 - [x] 3.2 The status — says early when somebody has to act, and never during a healthy renewal.
 - [x] 3.3 By hand — joined with `openssl` only; renewed with no failed call; expired and back; a stolen key refused under a new name.
-- [ ] 3.4 Moving — one cluster at a time, to OpenBao and back, with no failed call; joining and leaving when managed.
-- [ ] 3.5 Broken automation — OpenBao cut off, or restarted with nothing left: a certificate signed by hand takes over, and the automation takes it back.
-- [ ] 3.6 The fleet CA — renewed with the same key, and replaced with a new one; each step has a check before the next.
+- [x] 3.4 Moving — one cluster at a time, to OpenBao and back, with no failed call; joining and leaving when managed.
+- [x] 3.5 Broken automation — OpenBao cut off, or restarted with nothing left: a certificate signed by hand takes over, and the automation takes it back.
+- [x] 3.6 The fleet CA — renewed with the same key, and replaced with a new one; each step has a check before the next.
 - [ ] 3.7 Guides — moving, and going back, by following them.
 
 **Phase 4 — v0.1.0**
@@ -170,8 +170,8 @@ Moving a cluster to OpenBao is what we recommend, and never enforce. So it must 
 | 3.1 | can a certificate be renewed over the very connection it protects? Yes. cert-manager 1.22 and OpenBao 2.7: login, trial, three renewals in a row and the way back, with 670 of 670 calls answered |
 | 3.2 | when to warn: cert-manager renews when a third of the life is left, so later than that |
 | 3.4 | what triggers the move, since cert-manager adopts a valid certificate and leaves it alone |
-| 3.5 | what a cluster needs when OpenBao has lost everything |
-| 3.6 | does a renewal with the same key really need no order? |
+| 3.5 | what a cluster needs when OpenBao has lost everything: nothing. OpenBao gets another CA under the same fleet CA |
+| 3.6 | does a renewal with the same key really need no order? None, and no call fails. A replacement needs all three steps in order |
 
 ### The secrets demo
 

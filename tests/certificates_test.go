@@ -32,6 +32,19 @@ func fleetCA(t *testing.T) pair {
 	return pair{[]byte(read(t, "certs", "fleet.crt")), []byte(read(t, "certs", "fleet.key"))}
 }
 
+// newFleetCA makes another one.
+func newFleetCA(t *testing.T, name string) pair {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{SerialNumber: serial(), Subject: pkix.Name{CommonName: name}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(365 * 24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inPEM(der, key)
+}
+
 // sign makes a cluster's certificate as ADR-007 describes it, valid from one time to another.
 func (ca pair) sign(t *testing.T, cluster string, from, to time.Time) pair {
 	t.Helper()
