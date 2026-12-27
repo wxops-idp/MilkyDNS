@@ -3,7 +3,7 @@
 # Writes both kubeconfigs, the certificates and the gateways' addresses to _output/e2e. No cluster has joined yet: the tests, or you, do that.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-OUT=$PWD/_output/e2e; PLUGIN=poc/caller-check/plugin; HUB=crossplane-milkydns; PEER=milkydns-gpu
+OUT=$PWD/_output/e2e; HUB=crossplane-milkydns; PEER=milkydns-gpu
 kind get clusters 2>/dev/null | grep -qx "$HUB" || { echo "no control plane: make run first"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT"; umask 077
 hack/e2e/certs.sh "$OUT/certs"
@@ -32,12 +32,11 @@ member() { # kubeconfig's name, cluster in the fleet, kind cluster, helm argumen
   $k -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' >"$OUT/$name.address"
 }
 gpu() {
-  local p='experimental.localPlugins.callercheck.source' k="kubectl --kubeconfig $OUT/gpu.kubeconfig"
-  member gpu gpu "$PEER" -f hack/e2e/gpu-values.yaml --set-file "$p.go\.mod=$PLUGIN/go.mod" --set-file "$p.\.traefik\.yml=$PLUGIN/.traefik.yml" \
-    --set-file "$p.callercheck\.go=$PLUGIN/callercheck.go"
+  local k="kubectl --kubeconfig $OUT/gpu.kubeconfig"
+  member gpu gpu "$PEER" -f deploy/traefik/callercheck.yaml -f hack/e2e/gpu-values.yaml
   $k apply -f hack/e2e/exports.yaml
   $k -n demo rollout status deploy/whoami --timeout=90s; $k -n demo rollout status deploy/grpc --timeout=90s
 }
-member hub a "$HUB" -f hack/e2e/hub-values.yaml >"$OUT/hub.log" 2>&1 & A=$!; gpu >"$OUT/gpu.log" 2>&1 & B=$!
+member hub a "$HUB" -f deploy/traefik/callercheck.yaml -f hack/e2e/hub-values.yaml >"$OUT/hub.log" 2>&1 & A=$!; gpu >"$OUT/gpu.log" 2>&1 & B=$!
 wait $A || { tail -5 "$OUT/hub.log"; exit 1; }; wait $B || { tail -5 "$OUT/gpu.log"; exit 1; }
 for c in hub gpu; do echo "$c: $(cat "$OUT/$c.address")"; done

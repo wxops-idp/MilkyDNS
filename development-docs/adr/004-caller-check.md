@@ -16,7 +16,7 @@ Three layers:
 | Layer | When | Tool |
 |---|---|---|
 | Admission | an object is written | ValidatingAdmissionPolicy, one per cluster |
-| Network | a connection opens | NetworkPolicy |
+| Network | a connection opens | NetworkPolicy, only if the export asks for it |
 | **Caller check** | every request | **a Traefik plugin** |
 
 The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
@@ -32,8 +32,10 @@ It is the one exception to "MilkyDNS ships no proxy code" ([ADR-002](002-l7-only
 
 **Every cluster that exports a service must load the plugin into its Traefik.** Clusters that only call others need nothing.
 
-- The platform team does it once, in Traefik's install configuration; Traefik restarts. MilkyDNS documents it and never does it silently.
-- `XCluster` reports when the plugin is missing, and no export is ready until it is there. Without it, any fleet member could call any exported service.
+- The platform team does it once: `deploy/traefik/callercheck.yaml` is added to Traefik's Helm values, and Traefik restarts. The file is generated from
+  `plugins/callercheck`. MilkyDNS documents it and never does it silently.
+- No export is ready until the plugin has refused a call that it must refuse: the function calls every export with this cluster's own certificate, which is never on the
+  list. The refusal carries a header, `X-Milkydns-Refused`, so it is not mistaken for one of the application.
 - After that, a change to `allowedClusters` needs no restart.
 
 ### Why it has no framework
@@ -61,7 +63,7 @@ To live with:
 - **Installing it changes Traefik's own configuration and restarts it.** On k3s that is a `HelmChartConfig`; not tested yet.
 - Traefik calls plugins experimental, and presents local ones as a way to test, so each Traefik upgrade must pass this proof first.
 - With Gateway API, Traefik asks for the client certificate on a listener only once it has a route. `XCluster` always gives it one, which leads nowhere.
-- Traefik reports a route as resolved even when its middleware is missing, so `XServiceExport` must check that itself.
+- Traefik reports a route as resolved even when its middleware is missing: the call above finds that too.
 - Whoever can edit the `Middleware` can change who gets in: the admission policy must protect generated objects.
 - Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).
 

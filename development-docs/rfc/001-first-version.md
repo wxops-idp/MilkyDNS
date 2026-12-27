@@ -17,7 +17,7 @@ with only the allowed clusters let in. The why is in [concept.md](../concept.md)
 |---|---|---|---|
 | `XFleet` | Cluster | its own spec | the fleet file, a small static file server, its mTLS route |
 | `XCluster` | Cluster | its own spec; its certificate and the fleet CA, from the cluster; the fleet file, from the hub | the `Gateway`; CoreDNS; per peer, a route, its backend and TLS policy; the admission policy |
-| `XServiceExport` | Namespaced | its own spec; the cluster's name, zone and the fleet's members, from `XCluster`'s status | in its namespace: the `HTTPRoute`, the caller check, the NetworkPolicy |
+| `XServiceExport` | Namespaced | its own spec; the cluster's name, zone and the fleet's members, from `XCluster`'s status | in its namespace: the `HTTPRoute`, the caller check, and a NetworkPolicy if asked |
 
 **How `XCluster` reconciles**
 
@@ -88,12 +88,17 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 1.8 A real spoke — a cluster that is not the hub joins from its own side, both reach each other, and it finds out by itself when it is taken off the
   list.
 
-**Phase 2 — `XServiceExport`**
+**Phase 2 — `XServiceExport`** ([step by step](#phase-2-step-by-step))
 
-- [ ] The end-to-end path — a pod in `a` calls a service in `b` by name; cluster `c`, not allowed, is refused; with Gateway API, and the same with `IngressRoute`.
-- [ ] Middleware — a rate limit attached by the team applies, and never runs before the caller check.
-- [ ] Admission — a team's own `HTTPRoute` on the fleet's gateway is refused, and so is a change to a generated object.
-- [ ] Isolation — inside the owning cluster, the pod is reachable only through the gateway and from local callers explicitly allowed.
+- [x] 2.1 Ground — the caller check installs with one more Helm values file, on both clusters.
+- [ ] 2.2 The guard — nobody but Crossplane can attach a route to the fleet's gateway, change what MilkyDNS generated, or use a fleet name in another route; Kubernetes
+  still cleans up.
+- [ ] 2.3 `XServiceExport` — an export says why it is not ready, and is ready only once the caller check has refused a call that it must refuse.
+- [ ] 2.4 The end-to-end path — a pod in `a` calls a service in `gpu` by name, and the other way round; cluster `b`, not allowed, is refused, and so is one that left the
+  fleet although an export still lists it.
+- [ ] 2.5 Middleware — a rate limit attached by the team applies, and is never reached by a refused caller.
+- [ ] 2.6 Isolation — with it, only the gateway and the callers named reach the pods; without it, nothing changes for local callers.
+- [ ] 2.7 Guides — sharing a service, by following them.
 
 **Phase 3 — the life of a certificate**
 
@@ -136,6 +141,22 @@ of its own. Only what it exports is made by hand, in `hack/e2e/exports.yaml`: ph
 **The biggest risk is 1.3.** If a function cannot make that call reliably, clusters need another way to pull: `provider-kubernetes`, or a controller. Both
 change ADR-006, so nothing is built on top of 1.3 before it is proven.
 
+### Phase 2, step by step
+
+One commit per step, in this order.
+
+| Step | Builds | Settles |
+|---|---|---|
+| 2.1 | `plugins/callercheck`, and `deploy/traefik/callercheck.yaml` generated from it | how the plugin reaches a Traefik that runs already |
+| 2.2 | In `fn-cluster`: the admission policy; only then does the gateway accept routes of other namespaces | does asking RBAC "may you?" work, and do Kubernetes' own controllers pass? |
+| 2.3 | `XServiceExport` and `fn-export`: the route, the caller check, the call that must be refused | can a green status prove the protection? |
+| 2.4 | Both clusters share and call, with exports made by the kind instead of by hand | |
+| 2.5 | `extensionRefs` | |
+| 2.6 | `isolation` | |
+| 2.7 | Guides, examples, reference | |
+
+**The third caller** needs no third cluster: a member is whoever has its certificate, so the tests call with the one of `b`.
+
 ### The secrets demo
 
 `ExternalSecret → External Secrets → local gateway → hub gateway → OpenBao`
@@ -148,9 +169,6 @@ change ADR-006, so nothing is built on top of 1.3 before it is proven.
 
 ## Open questions
 
-1. The caller check needs a plugin in Traefik's install configuration: which install steps to document, k3s's bundled Traefik first? Blocks phase 2. More
-   mature options are in [ADR-004](../adr/004-caller-check.md).
-2. Phase 1 tests on two local clusters. Phase 2 needs a third caller that is not allowed: a third cluster, or only its certificate, as in `poc/`?
-3. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
+1. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
    listener for pods?
-4. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
+2. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?

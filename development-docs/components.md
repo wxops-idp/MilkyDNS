@@ -127,11 +127,11 @@ One service, offered to named clusters.
 apiVersion: wxops.cloud/v1alpha1
 kind: XServiceExport
 metadata:
-  name: vllm
+  name: vllm                         # called as vllm.ai-suite.gpu.wxops.internal
   namespace: ai-suite
 spec:
   serviceRef:
-    name: vllm
+    name: vllm                       # optional: the export's own name by default
     port: 8000
   allowedClusters:                   # empty: nobody
     - a
@@ -139,12 +139,19 @@ spec:
     - group: traefik.io
       kind: Middleware
       name: rate-limit
+  isolation:                         # optional: close the pods to everybody else in this cluster
+    allowFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
 ```
 
-- **Creates, in its own namespace:** the `HTTPRoute` for `vllm.ai-suite.gpu.wxops.internal`, the caller check, and the NetworkPolicy that lets the gateway in.
-- **Status:** the name to call, and whether the Service has ready endpoints.
+- **Creates, in its own namespace:** the `HTTPRoute`, and the caller check with its list. With `isolation`, a NetworkPolicy too: without it, sharing a service changes nothing
+  for its local callers.
 - **Lets in** a cluster that is in `allowedClusters` and still in the `XFleet`.
-- **Why not `ServiceExport` alone:** it has no field for who may call. This kind can also create a `ServiceExport` once location-free names arrive.
+- **Status:** the name to call, the clusters really let in, and whether the check was seen to refuse a call.
+- **Needs** a cluster that has joined, with a gateway and `routes: GatewayAPI` ([ADR-003](adr/003-traefik-gateway.md)).
+- **Why not `ServiceExport` alone:** it has no field for who may call, and does nothing without a controller of its own. MilkyDNS borrows the word, and needs none.
 
 A pod in `a` calls `http://vllm.ai-suite.gpu.wxops.internal`: the name resolves to `a`'s own gateway, which crosses to `gpu` over mTLS, which checks that `a`
 is allowed and delivers.
@@ -157,7 +164,7 @@ is allowed and delivers.
 | [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | ✓ | ✓ | the only door between clusters; mTLS in and out | cannot authorise by certificate name on its own; without Gateway API, its `IngressRoute` does the same |
 | [CoreDNS](https://coredns.io), our own small one | – | ✓ | fleet names, apart from the cluster's DNS | one forward in the cluster's DNS, different per distribution |
 | The fleet server, our own image | ✓ | – | serves the member list, and can do nothing else ([ADR-009](adr/009-fleet-server.md)) | one more image to keep up to date |
-| The caller check, our Traefik plugin | – | ✓ | enforces `allowedClusters` on every request ([ADR-004](adr/004-caller-check.md)) | a change to Traefik's own configuration; plugins are experimental in Traefik |
+| The caller check, our Traefik plugin | – | ✓ | enforces `allowedClusters` on every request ([ADR-004](adr/004-caller-check.md)) | [one more file](../deploy/traefik/callercheck.yaml) in Traefik's Helm values, and a restart; plugins are experimental in Traefik |
 
 **Recommended, not required:** [cert-manager](https://cert-manager.io) with [OpenBao](https://openbao.org), for short certificates that renew themselves.
 

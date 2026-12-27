@@ -80,6 +80,7 @@ jobs:
           git diff --exit-code -- schemas
           pip install pyyaml
           make reference-check
+          make traefik-values-check
       - name: Unit tests, with coverage
         run: |
           make coverage | tee coverage.txt

@@ -10,7 +10,7 @@
 Needs Docker, kind, helm, kubectl, openssl and Go. It takes about a minute, on a temporary kind cluster with its own kubeconfig.
 
 ```bash
-(cd plugin && go test ./...)   # the rules alone, no cluster
+(cd ../../plugins/callercheck && go test ./...)   # the rules alone, no cluster
 ./run.sh                       # everything, through a real Traefik
 KEEP=1 ./run.sh                # the same, and keeps the cluster to explore
 ```
@@ -74,11 +74,12 @@ Measured once by hand, not part of `run.sh`:
 
 | File | What it is |
 |---|---|
-| `plugin/callercheck.go` | the plugin: read the certificate's name, look it up in the list |
-| `plugin/callercheck_test.go` | the rules, one test name each |
-| `plugin/.traefik.yml` | the manifest Traefik needs to load it |
+| `../../plugins/callercheck/callercheck.go` | the plugin: read the certificate's name, look it up in the list |
+| `../../plugins/callercheck/callercheck_test.go` | the rules, one test name each |
+| `../../plugins/callercheck/.traefik.yml` | the manifest Traefik needs to load it |
 | `certs.sh` | the fleet CA, a stranger's CA, and one certificate per caller |
-| `values.yaml` | Traefik's install configuration, the plugin included |
+| `../../deploy/traefik/callercheck.yaml` | the plugin as Helm values: `make traefik-values` after a change |
+| `values.yaml` | the rest of Traefik's install configuration |
 | `manifests.yaml`, `ingress.yaml` | the services, through Gateway API and through `Ingress` |
 | `test.sh` | the scenarios above |
 | `run.sh` | puts it all together |

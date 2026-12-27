@@ -8,6 +8,9 @@ import (
 	"strings"
 )
 
+// Refused marks an answer that comes from here, not from the service behind.
+const Refused = "X-Milkydns-Refused"
+
 // Config is the middleware's configuration.
 type Config struct {
 	TrustDomain     string   `json:"trustDomain,omitempty"`
@@ -40,6 +43,7 @@ func New(_ context.Context, next http.Handler, config *Config, _ string) (http.H
 
 func (c *callerCheck) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	if !c.allowed[c.caller(req)] {
+		rw.Header().Set(Refused, "caller-check")
 		http.Error(rw, "this cluster may not call this service", http.StatusForbidden)
 		return
 	}
