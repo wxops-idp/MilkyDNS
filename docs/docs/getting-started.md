@@ -11,7 +11,15 @@ has_children: true
 Install the Configuration package, then create a first resource.
 {: .fs-5 .fw-300 }
 
-New to MilkyDNS? Read the [Concepts](concepts.md) first: what it does, in five minutes. [Certificates](certificates.md) explains how clusters trust each other.
+New here? Read these first, a few minutes each:
+
+| Page | Answers |
+|------|---------|
+| [What is MilkyDNS](what-is-milkydns.md) | is this for me? |
+| [Concepts](concepts.md) | which words do I need? |
+| [Architecture](architecture.md) | what runs where, and what happens when it stops? |
+| [Certificates](certificates.md) | how do clusters trust each other? |
+| [How it works, and the proof](how-it-works.md) | why should I believe it? |
 
 1. TOC
 {:toc}
@@ -25,6 +33,10 @@ New to MilkyDNS? Read the [Concepts](concepts.md) first: what it does, in five m
 | Traefik | v3.8, with its Gateway API provider or its CRDs |
 
 ## Install
+
+> [!NOTE]
+>
+> There is no release yet. Until then, build it [from source](#from-source).
 
 ```bash
 VERSION=vX.Y.Z   # from the releases
@@ -60,5 +72,6 @@ With the `crossplane` CLI v2.5.0 and Docker: `make run` builds the project and r
 ## Next steps
 
 - [Join a cluster]({{ site.baseurl }}{% link docs/guides/join-a-cluster.md %}): from here to the first call by name
+- [Share a service]({{ site.baseurl }}{% link docs/guides/share-a-service.md %}): one resource in your own namespace
 - [Reference]({{ site.baseurl }}{% link docs/reference/index.md %}): every kind
 - [Guides]({{ site.baseurl }}{% link docs/guides/index.md %}): common tasks

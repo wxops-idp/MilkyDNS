@@ -5,5 +5,5 @@ The `Status` column is what's next.
 
 | RFC | Proposal | Status |
 |---|---|---|
-| [001](001-first-version.md) | Call a service in another cluster by name: `XFleet`, `XCluster`, `XServiceExport` | Accepted — phase 1 is done; next: phase 2, `XServiceExport` |
+| [001](001-first-version.md) | Call a service in another cluster by name: `XFleet`, `XCluster`, `XServiceExport` | Accepted — phases 1 and 2 are done; next: phase 3, the life of a certificate |
 | [002](002-perauth.md) | Log in once, reach every cluster: MilkyDNS with PerAuth | Draft — waits for RFC-001 |

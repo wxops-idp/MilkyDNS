@@ -76,7 +76,7 @@ The cluster's own DNS sends the zone to MilkyDNS, once. It is the DNS of every p
 ```bash
 DNS=$(kubectl get xcluster gpu -o jsonpath='{.status.dnsAddress}')
 kubectl run dnstest --image=busybox:1.36 --restart=Never -- nslookup whoami.demo.gpu.wxops.internal $DNS
-kubectl wait pod/dnstest --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s
+kubectl wait pod/dnstest --for=jsonpath='{.status.phase}'=Succeeded --timeout=3m
 kubectl logs dnstest; kubectl delete pod dnstest
 kubectl -n traefik get svc traefik -o jsonpath='{.spec.clusterIP}{"\n"}'
 ```

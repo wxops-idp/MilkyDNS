@@ -1,29 +1,18 @@
 ---
 title: Concepts
-description: "What MilkyDNS is, how a call travels from one cluster to another, and the three kinds that describe a fleet."
+description: "How a call travels from one cluster to another, and the three kinds that describe a fleet."
 parent: Getting started
-nav_order: 1
+nav_order: 2
 ---
 
 # Concepts
 {: .no_toc }
 
-Every cluster is a planet. MilkyDNS is the milky way between them: any workload can call a service on another planet by its name.
+The few words you need: a fleet, its hub, its clusters, and what they share. New here? Start with [What is MilkyDNS](what-is-milkydns.md).
 {: .fs-5 .fw-300 }
 
 1. TOC
 {:toc}
-
-> [!NOTE]
->
-> MilkyDNS is being designed. This page describes what the first version will do; the kinds below cannot be installed yet.
-
-## The problem
-
-A service runs in one cluster and a workload in another needs it: a model on the GPU cluster, a shared database, a central monitoring stack.
-
-The usual answer is to join the clusters' networks, with tunnels, routes and address ranges that must never overlap. MilkyDNS joins the **services**
-instead. Each cluster keeps its own network, and only what a team exports can be reached.
 
 ## How a call travels
 
@@ -48,7 +37,7 @@ The name says where the service lives:
 
 | Part | Example | Meaning |
 |------|---------|---------|
-| service | `vllm` | the Kubernetes Service |
+| service | `vllm` | the `XServiceExport`, usually called like the Service |
 | namespace | `ai-suite` | its namespace |
 | cluster | `gpu` | the cluster that owns it |
 | zone | `wxops.internal` | your fleet |
@@ -95,34 +84,14 @@ flowchart LR
 ## Safe by default
 
 - Nothing is shared until a team exports it, and an export with no allowed cluster lets nobody in.
+- An export is ready only after a call that must be refused was refused.
+- A cluster that leaves the fleet is refused, even by a team that still lists it.
 - Only the owning cluster decides who may call its services. The hub cannot.
 - An administrator approves each new cluster. Its private key never leaves it.
 - The check is per cluster: every workload in an allowed cluster can call the service.
 
-## What it is built on
-
-MilkyDNS adds no DNS server, proxy or network of its own, only a small Traefik plugin that checks who is calling. A cluster that exports services loads it once,
-which restarts Traefik. It configures projects you may already run:
-
-| Project | Its part |
-|---------|----------|
-| [Crossplane](https://www.crossplane.io) | turns the three kinds into configuration, and keeps it that way |
-| [Gateway API](https://gateway-api.sigs.k8s.io) with [Traefik](https://traefik.io) | the door of each cluster |
-| [CoreDNS](https://coredns.io) | answers the fleet's names |
-
-A fleet starts with one certificate authority of your own, and nothing more to install. For certificates that are short-lived and renew themselves, we
-recommend [cert-manager](https://cert-manager.io) with [OpenBao](https://openbao.org).
-
-## When to choose something else
-
-| If you | Look at |
-|--------|---------|
-| already run a service mesh in every cluster | Istio or Linkerd multicluster |
-| need pod-to-pod networking or UDP between clusters | Submariner or Cilium ClusterMesh |
-| must export from a cluster nothing can connect to | Skupper |
-| want to send users to the nearest cluster | k8gb |
-
 ## Next steps
 
+- [Architecture](architecture.md): what runs where, and what happens when it stops
 - [Getting started](getting-started.md): install MilkyDNS
 - [Reference](reference/index.md): every kind

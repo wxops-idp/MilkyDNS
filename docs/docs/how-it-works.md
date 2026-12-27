@@ -1,0 +1,123 @@
+---
+title: How it works, and the proof
+parent: Getting started
+nav_order: 5
+description: "The questions a platform team and an application team ask before they trust MilkyDNS, and what we saw when we tried."
+---
+
+# How it works, and the proof
+{: .no_toc }
+
+MilkyDNS was not designed on paper only. Each idea was first tried by hand, with standard objects and `curl`, and became a kind only after it worked. This page shows what
+was asked, how it works, and what we saw.
+{: .fs-5 .fw-300 }
+
+1. TOC
+{:toc}
+
+## Two teams, one line between them
+
+```mermaid
+flowchart LR
+    subgraph P["Platform team, once per cluster"]
+        XF["XFleet: who belongs"]
+        XC["XCluster: this cluster"]
+        T["Certificate, Traefik, DNS"]
+    end
+    subgraph A["Application team, per service"]
+        XE["XServiceExport: who may call"]
+        N["Callers: a name, over HTTP"]
+    end
+    P -->|"makes possible"| A
+```
+
+| | Platform team | Application team |
+|---|---------------|------------------|
+| Decides | which clusters belong to the fleet | which of them may call its service |
+| Writes | an `XFleet`, and an `XCluster` in each cluster | an `XServiceExport` in its own namespace |
+| Never has to | know every service, or approve each one | touch a certificate, a gateway or DNS |
+
+Neither can go around the other: a team cannot let in a cluster that is not in the fleet, and the fleet cannot let anybody into a service.
+
+## One call, step by step
+
+```mermaid
+flowchart LR
+    subgraph A["Cluster a"]
+        POD["Pod"] -->|"1. a name"| DNS["DNS"]
+        POD -->|"2. plain HTTP"| TA["Traefik a"]
+    end
+    subgraph G["Cluster gpu"]
+        TG["Traefik gpu"] -->|"4. is a allowed?"| CC["Caller check"]
+        CC -->|"5. yes"| S["Service"]
+    end
+    TA ==>|"3. mutual TLS"| TG
+```
+
+1. Every name of the fleet leads to the pod's own Traefik.
+2. The pod sends plain HTTP. It knows nothing about the other cluster.
+3. Traefik connects to the other cluster's Traefik. Each side proves its name with a certificate.
+4. The caller check, a small plugin, reads the caller's name from that certificate, and looks it up in the service's list.
+5. Only then does the request reach the service, with its `Host` unchanged.
+
+## What the application team asks
+
+| Question | What we did | What we saw |
+|----------|-------------|-------------|
+| Do I have to change my application? | called another cluster with plain `curl` from a pod | it works by name; only the address is new |
+| Does it work for more than small requests? | sent 20 MB, and made a gRPC call | both arrive whole, gRPC with its trailers |
+| Who can call my service? | called it as a cluster on the list, and as a member that is not | 200, and 403 |
+| Can somebody pretend to be an allowed cluster? | sent a forged certificate header; used the right name signed by another CA | 403; no connection at all |
+| Does my own rate limit still count? | allowed a burst of 3, then made 10 calls | 3 answered, 7 refused with 429; refused clusters never used it up |
+| Do my local callers notice? | called a shared service from inside its own cluster | it answers, unless you ask for `isolation` |
+
+## What the platform team asks
+
+| Question | What we did | What we saw |
+|----------|-------------|-------------|
+| What if the hub is down? | switched its server off, then restarted Traefik and Crossplane | calls between clusters go on |
+| Can a member go through one cluster into another? | tried to reach a third cluster through a second one, with a member's certificate | 404: a gateway passes nobody on |
+| What if a cluster leaves? | took it off the `XFleet`, and left it in a team's list | refused within a minute or two |
+| What if the caller check is missing? | ran Traefik without the plugin | nothing is shared, and the export says why |
+| Can a team go around it? | tried as a user with every right on routes | a route on the fleet's gateway is refused; the user's other routes are not touched |
+| Does it disturb our public sites? | ran a public `Ingress` on the same Traefik | it answers as before, and asks nobody for a certificate |
+| Must we restart to renew a certificate? | replaced the Secret | the new one is used within seconds |
+
+## What it costs
+
+Measured by hand, with both clusters on one machine:
+
+| Cost | How much |
+|------|----------|
+| Two gateways on the way | 0.55 ms for a call, against 0.13 ms directly inside a cluster. A real network adds its own time |
+| The caller check | about 0.04 ms of it |
+| DNS | 8 lookups for a call instead of 2, answered inside the cluster. `ndots: 2` in the pod's `dnsConfig` avoids it |
+
+## See it yourself
+
+| You are | Start with |
+|---------|------------|
+| curious | [Try it on your machine](guides/try-it-locally.md): two clusters, and every behaviour one at a time |
+| in a platform team | [Join a cluster](guides/join-a-cluster.md), and [Certificates](certificates.md) |
+| in an application team | [Share a service](guides/share-a-service.md) |
+
+The first experiments are still in the repository. They need no Crossplane and no MilkyDNS, only standard objects that you can read, so they show what the kinds do for you:
+
+| Experiment | Asks | Needs |
+|------------|------|-------|
+| [`poc/way-out`]({{ site.repo_url }}/tree/main/poc/way-out) | can a pod that knows only a name call a service in another cluster? | two small clusters, about 80 seconds |
+| [`poc/caller-check`]({{ site.repo_url }}/tree/main/poc/caller-check) | can Traefik let in only the clusters that a service allows? | one small cluster, about a minute |
+
+```bash
+poc/caller-check/run.sh
+poc/way-out/run.sh
+```
+
+Each prints one line per question, `PASS` or `FAIL`, and removes its clusters. What the kinds do is tested the same way, by `make e2e`.
+
+## What we have not proven yet
+
+- clusters on different networks, or behind a cloud's load balancer: so far, everything ran on one machine
+- k3s and managed clusters; the DNS step was tried on kind only
+- heavy load, connections that stay open for long, several copies of Traefik
+- replacing the fleet CA, and renewing certificates with cert-manager and OpenBao

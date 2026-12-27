@@ -47,8 +47,8 @@ Only two things, to everybody but Crossplane and cluster administrators. No othe
 
 | You see | Do this instead |
 |---------|-----------------|
-| `milkydns: this object is generated` | change the `XCluster` or `XFleet` it belongs to |
-| `milkydns: the fleet's gateway takes only routes with the caller check` | attach the route to a gateway of your own |
+| `milkydns: this object is generated` | change the `XServiceExport`, `XCluster` or `XFleet` it belongs to |
+| `milkydns: the fleet's gateway takes only routes with the caller check` | [share the service](../guides/share-a-service.md), or attach the route to a gateway of your own |
 
 ## Crossplane's, worth knowing
 
@@ -75,7 +75,7 @@ changes too often.
 
 ## Names
 
-All in `milkydns-system`, except the admission policy, which belongs to no namespace:
+All in `milkydns-system`, except what an export makes, and the admission policy, which belongs to no namespace:
 
 | Name | Kind | Made by |
 |------|------|---------|
@@ -85,4 +85,5 @@ All in `milkydns-system`, except the admission policy, which belongs to no names
 | `milkydns-cluster` | the gateway | `XCluster` |
 | `milkydns-dns` | the DNS for the fleet's names | `XCluster` |
 | `peer-<cluster>` | the way to one other cluster | `XCluster` |
+| `milkydns-<export>` | in the export's namespace: its route, its caller check and, if asked for, its NetworkPolicy | `XServiceExport` |
 | `milkydns-fleet-gateway` | the admission policy that refuses routes around the caller check | `XCluster` |

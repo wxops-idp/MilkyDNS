@@ -88,7 +88,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 1.8 A real spoke — a cluster that is not the hub joins from its own side, both reach each other, and it finds out by itself when it is taken off the
   list.
 
-**Phase 2 — `XServiceExport`** ([step by step](#phase-2-step-by-step))
+**Phase 2 — `XServiceExport`** ([step by step](#phase-2-step-by-step)), done 2026-12-27
 
 - [x] 2.1 Ground — the caller check installs with one more Helm values file, on both clusters.
 - [x] 2.2 The guard — nobody but Crossplane can attach a route to the fleet's gateway, or change what MilkyDNS generated; it concerns nothing else in the cluster, and
@@ -98,7 +98,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
   fleet although an export still lists it.
 - [x] 2.5 Middleware — a rate limit attached by the team applies, and is never reached by a refused caller.
 - [x] 2.6 Isolation — with it, only the gateway and the callers named reach the pods; without it, nothing changes for local callers.
-- [ ] 2.7 Guides — sharing a service, by following them.
+- [x] 2.7 Guides — sharing a service, by following them.
 
 **Phase 3 — the life of a certificate**
 
@@ -136,7 +136,7 @@ test and reference page.
 | 1.7 | A clear message on conflict, and the guide | Traefik's rule for several `Gateway`s on one port |
 
 **The test set-up.** The control plane of `make run` is the hub and cluster `a` at once. The spoke `gpu` is a second control plane, with MilkyDNS and an `XCluster`
-of its own. Only what it exports is made by hand, in `hack/e2e/exports.yaml`: phase 2 replaces that file with `XServiceExport`.
+of its own. What it exports is in `hack/e2e/exports.yaml`.
 
 **The biggest risk is 1.3.** If a function cannot make that call reliably, clusters need another way to pull: `provider-kubernetes`, or a controller. Both
 change ADR-006, so nothing is built on top of 1.3 before it is proven.

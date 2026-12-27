@@ -2,7 +2,7 @@
 
 **Question:** can Traefik let in only the clusters a service allows, and refuse every other member of the same fleet?
 
-**Answer:** yes, with a small Traefik plugin. This is RFC-001 phase 0; the decision and its alternatives are in
+**Answer:** yes, with a small Traefik plugin. In the docs: [How it works, and the proof](../../docs/docs/how-it-works.md). This is RFC-001 phase 0; the decision and its alternatives are in
 [ADR-004](../../development-docs/adr/004-caller-check.md).
 
 ## Run it
@@ -59,7 +59,7 @@ The unit tests add what is hard to stage in a cluster: a certificate with two na
 
 ## Results
 
-2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4, one node: all checks pass on Traefik's default plugin interpreter. They also passed on
+2026-12-27, Traefik v3.8.3, Kubernetes v1.36.4, one node: all 23 checks pass on Traefik's default plugin interpreter. They also passed on
 Yaegi v2, before the automation CA was added.
 
 Measured once by hand, not part of `run.sh`:

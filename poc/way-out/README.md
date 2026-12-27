@@ -2,7 +2,7 @@
 
 **Question:** can a pod that knows only a name, and nothing about certificates, call a service in another cluster through its own Traefik?
 
-**Answer:** yes, with standard Gateway API objects and no code. The way in is the [caller check](../caller-check/README.md), reused here.
+**Answer:** yes, with standard Gateway API objects and no code. In the docs: [How it works, and the proof](../../docs/docs/how-it-works.md). The way in is the [caller check](../caller-check/README.md), reused here.
 
 ## Run it
 
@@ -56,8 +56,7 @@ The certificate to present is set once, on the `Gateway` (`tls.backend.clientCer
 
 ## Results
 
-2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4: all 15 checks pass, and on 2026-12-26 the same 15 with `IngressRoute` in
-cluster `a`. A standard `Ingress` cannot do it: its wildcard covers one part of a name, and `<service>.<namespace>` is two. Measured once by hand, both clusters on one machine:
+2026-12-27, Traefik v3.8.3, Kubernetes v1.36.4: all 15 checks pass, and the same 15 with `IngressRoute` in cluster `a`. A standard `Ingress` cannot do it: its wildcard covers one part of a name, and `<service>.<namespace>` is two. Measured once by hand, both clusters on one machine:
 
 - **Latency:** 0.55 ms through both gateways, against 0.13 ms for a direct call inside `gpu` (median of 2900). A real network adds its own round trip.
 - **Certificate:** a new one was in use 0.8 s after its Secret changed.
