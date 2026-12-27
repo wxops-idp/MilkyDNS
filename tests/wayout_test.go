@@ -40,16 +40,18 @@ func code(t *testing.T, name string) string {
 }
 
 // forwardZone is the one manual step: the cluster's own DNS forwards the zone. kind has no hook for it, so its ConfigMap is edited.
-func forwardZone(t *testing.T, to string) {
+func forwardZone(t *testing.T, to string) { forwardZoneIn(t, kubectl, to) }
+
+func forwardZoneIn(t *testing.T, cluster in, to string) {
 	t.Helper()
-	corefile := regexp.MustCompile(`(?s)\nwxops\.internal:53 \{.*?\n\}\n`).ReplaceAllString(kubectl(t, "-n", "kube-system", "get", "cm", "coredns", "-o", "jsonpath={.data.Corefile}"), "")
+	corefile := regexp.MustCompile(`(?s)\nwxops\.internal:53 \{.*?\n\}\n`).ReplaceAllString(cluster(t, "-n", "kube-system", "get", "cm", "coredns", "-o", "jsonpath={.data.Corefile}"), "")
 	b, err := json.Marshal(map[string]any{"data": map[string]string{"Corefile": corefile + "\nwxops.internal:53 {\n    forward . " + to + "\n}\n"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	kubectl(t, "-n", "kube-system", "patch", "cm", "coredns", "--type=merge", "-p", string(b))
-	kubectl(t, "-n", "kube-system", "rollout", "restart", "deploy/coredns")
-	kubectl(t, "-n", "kube-system", "rollout", "status", "deploy/coredns", "--timeout=60s")
+	cluster(t, "-n", "kube-system", "patch", "cm", "coredns", "--type=merge", "-p", string(b))
+	cluster(t, "-n", "kube-system", "rollout", "restart", "deploy/coredns")
+	cluster(t, "-n", "kube-system", "rollout", "status", "deploy/coredns", "--timeout=60s")
 }
 
 // inFleet makes this cluster a member called a, beside gpu, and "bank", whose address is really gpu's.

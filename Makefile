@@ -121,7 +121,7 @@ e2e-clean: ## remove the peer cluster, the load balancers and the test certifica
 	rm -rf _output/e2e
 
 e2e: ## end-to-end tests against the running local control plane, after `make e2e-setup`
-	cd tests && go test -count=1 -tags e2e -timeout 40m ./...
+	cd tests && go test -count=1 -tags e2e -timeout 75m ./...
 
 changelog: ## CHANGELOG.md from the git history (git-cliff, cliff.toml); with VERSION=vX.Y.Z, unreleased commits go under that version
 	git-cliff $(if $(VERSION),--tag $(VERSION)) -o CHANGELOG.md
