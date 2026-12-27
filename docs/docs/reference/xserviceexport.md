@@ -55,6 +55,10 @@ Every field, as `kubectl explain xserviceexport.spec --recursive` shows it on a 
 | `spec.serviceRef.name` | string | ≤ 63 chars | Its name, in this namespace. The default is the name of this object. | The HTTPRoute. |
 | `spec.serviceRef.port` | integer | **required**; 1–65535 | Its port, as the Service has it. HTTP, or gRPC if the port's appProtocol is kubernetes.io/h2c. | The HTTPRoute. |
 | `spec.allowedClusters` | []string | default `[]`; ≤ 100 items; each: pattern `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`, ≤ 50 chars | The clusters that may call it, by their names in the XFleet: every workload in them. Empty means nobody. A cluster that is no longer a member is refused, even if it is listed. | The Middleware of the caller check. |
+| `spec.extensionRefs` | []object | default `[]`; ≤ 10 items | The gateway's own objects in this namespace, such as a rate limit, applied in this order to calls that the caller check let in. | The HTTPRoute, after the caller check. |
+| `spec.extensionRefs[].group` | string | default `traefik.io`; one of `traefik.io` | Its API group. | — |
+| `spec.extensionRefs[].kind` | string | default `Middleware`; one of `Middleware` | Its kind. | — |
+| `spec.extensionRefs[].name` | string | **required**; ≤ 253 chars | Its name, in this namespace. | — |
 
 <!-- /fields -->
 
@@ -80,6 +84,7 @@ kubectl -n ai-suite describe xserviceexport vllm
 | Condition | Reason | Meaning |
 |-----------|--------|---------|
 | `Accepted=False` | `NoService` | the Service, or its port, does not exist |
+| `Accepted=False` | `NoExtension` | a `Middleware` of `extensionRefs` does not exist: nobody gets in until it does |
 | `Accepted=False` | `NoCluster`, `NotJoined` | this cluster is not in a fleet yet: what was shared stays as it is |
 | `Accepted=False` | `NotAMember`, `NoGateway` | the `XFleet` does not list this cluster, or not its gateway: nothing is shared |
 | `Accepted=False` | `NeedsGatewayAPI` | the `XCluster` has `routes: IngressRoute`: nothing is shared |

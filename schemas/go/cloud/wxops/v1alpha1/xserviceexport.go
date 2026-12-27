@@ -68,6 +68,36 @@ func (e XServiceExportSpecCrossplaneCompositionUpdatePolicy) Valid() bool {
 	}
 }
 
+// Defines values for XServiceExportSpecExtensionRefsItemGroup.
+const (
+	XServiceExportSpecExtensionRefsItemGroupTraefikIo XServiceExportSpecExtensionRefsItemGroup = "traefik.io"
+)
+
+// Valid indicates whether the value is a known member of the XServiceExportSpecExtensionRefsItemGroup enum.
+func (e XServiceExportSpecExtensionRefsItemGroup) Valid() bool {
+	switch e {
+	case XServiceExportSpecExtensionRefsItemGroupTraefikIo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for XServiceExportSpecExtensionRefsItemKind.
+const (
+	XServiceExportSpecExtensionRefsItemKindMiddleware XServiceExportSpecExtensionRefsItemKind = "Middleware"
+)
+
+// Valid indicates whether the value is a known member of the XServiceExportSpecExtensionRefsItemKind enum.
+func (e XServiceExportSpecExtensionRefsItemKind) Valid() bool {
+	switch e {
+	case XServiceExportSpecExtensionRefsItemKindMiddleware:
+		return true
+	default:
+		return false
+	}
+}
+
 // CloudWxopsV1Alpha1XServiceExport defines model for cloud.wxops.v1alpha1.XServiceExport.
 type CloudWxopsV1Alpha1XServiceExport = XServiceExport
 
@@ -117,6 +147,24 @@ type XServiceExportSpecCrossplane struct {
 	ResourceRefs                *[]XServiceExportSpecCrossplaneResourceRefsItem          `json:"resourceRefs,omitempty"`
 }
 
+// XServiceExportSpecExtensionRefsItemGroup Its API group.
+type XServiceExportSpecExtensionRefsItemGroup string
+
+// XServiceExportSpecExtensionRefsItemKind Its kind.
+type XServiceExportSpecExtensionRefsItemKind string
+
+// XServiceExportSpecExtensionRefsItem defines model for .
+type XServiceExportSpecExtensionRefsItem struct {
+	// Group Its API group.
+	Group *XServiceExportSpecExtensionRefsItemGroup `json:"group,omitempty"`
+
+	// Kind Its kind.
+	Kind *XServiceExportSpecExtensionRefsItemKind `json:"kind,omitempty"`
+
+	// Name Its name, in this namespace.
+	Name *string `json:"name,omitempty"`
+}
+
 // XServiceExportSpecServiceRef The Service that answers.
 type XServiceExportSpecServiceRef struct {
 	// Name Its name, in this namespace. The default is the name of this object. Written into: the HTTPRoute.
@@ -133,6 +181,9 @@ type XServiceExportSpec struct {
 
 	// Crossplane Configures how Crossplane will reconcile this composite resource
 	Crossplane *XServiceExportSpecCrossplane `json:"crossplane,omitempty"`
+
+	// ExtensionRefs The gateway's own objects in this namespace, such as a rate limit, applied in this order to calls that the caller check let in. Written into: the HTTPRoute, after the caller check.
+	ExtensionRefs *[]XServiceExportSpecExtensionRefsItem `json:"extensionRefs,omitempty"`
 
 	// ServiceRef The Service that answers.
 	ServiceRef *XServiceExportSpecServiceRef `json:"serviceRef,omitempty"`

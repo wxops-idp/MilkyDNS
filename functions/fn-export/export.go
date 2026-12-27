@@ -81,6 +81,11 @@ func Render(export, ns string, spec v1alpha1.XServiceExportSpec, c Cluster, allo
 	name := "milkydns-" + export
 	meta := object{"name": name, "namespace": ns, "labels": object{"app.kubernetes.io/name": name, "app.kubernetes.io/part-of": "milkydns"}}
 	ref := deref(spec.ServiceRef)
+	// The caller check is first, always: nothing of the team's runs before it.
+	filters := []any{extension("traefik.io", "Middleware", name)}
+	for _, e := range deref(spec.ExtensionRefs) {
+		filters = append(filters, extension(string(deref(e.Group)), string(deref(e.Kind)), deref(e.Name)))
+	}
 	return map[string]object{
 		"caller-check": {"apiVersion": "traefik.io/v1alpha1", "kind": "Middleware", "metadata": meta, "spec": object{
 			"plugin": object{"callercheck": object{"trustDomain": c.TrustDomain, "allowedClusters": anySlice(allowed)}},
@@ -89,12 +94,15 @@ func Render(export, ns string, spec v1alpha1.XServiceExportSpec, c Cluster, allo
 			"parentRefs": []any{object{"name": gatewayName, "namespace": namespace, "sectionName": listener}},
 			"hostnames":  []any{Host(export, ns, c)},
 			"rules": []any{object{
-				// First and always: nothing of the team's runs before it.
-				"filters":     []any{object{"type": "ExtensionRef", "extensionRef": object{"group": "traefik.io", "kind": "Middleware", "name": name}}},
+				"filters":     filters,
 				"backendRefs": []any{object{"name": cmp.Or(deref(ref.Name), export), "port": int64(deref(ref.Port))}},
 			}},
 		}},
 	}
+}
+
+func extension(group, kind, name string) object {
+	return object{"type": "ExtensionRef", "extensionRef": object{"group": group, "kind": kind, "name": name}}
 }
 
 func anySlice(in []string) []any {

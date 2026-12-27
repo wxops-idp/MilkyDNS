@@ -138,3 +138,31 @@ func TestSaysWhyAServiceIsNotShared(t *testing.T) {
 		t.Errorf("still shared: %s", got)
 	}
 }
+
+func TestTheTeamsRateLimitAppliesAfterTheCallerCheck(t *testing.T) {
+	inFleet(t, "GatewayAPI")
+	apply(t, shop)
+	apply(t, "apiVersion: traefik.io/v1alpha1\nkind: Middleware\nmetadata: {name: limit, namespace: shop}\nspec: {rateLimit: {average: 1, period: 1m, burst: 3}}\n")
+	apply(t, strings.TrimSpace(export("gpu"))+"\n  extensionRefs: [{name: limit}]\n")
+	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
+
+	// Refused calls do not use the limit up: they never reach it.
+	for range 10 {
+		if got := member(t, "b")(); got != refusedByUs {
+			t.Fatalf("b gets %s", got)
+		}
+	}
+	got := map[string]int{}
+	for range 10 {
+		got[member(t, "gpu")()]++
+	}
+	if got["200 OK"] != 3 || got["429 Too Many Requests"] != 7 {
+		t.Errorf("10 calls of an allowed cluster, with a burst of 3: %v", got)
+	}
+
+	kubectl(t, "-n", "shop", "delete", "middleware", "limit")
+	eventually(t, time.Minute, "False NoExtension", exported(t, "Accepted"))
+	if got := member(t, "gpu")(); strings.HasPrefix(got, "200") {
+		t.Errorf("without its limit, the service still answers %s", got)
+	}
+}

@@ -57,6 +57,31 @@ spec:
                     maxLength: 50
                     pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
                     description: A cluster's name.
+                extensionRefs:
+                  type: array
+                  maxItems: 10
+                  default: []
+                  description: >-
+                    The gateway's own objects in this namespace, such as a rate limit, applied in this order to calls that the caller check let in. Written into: the
+                    HTTPRoute, after the caller check.
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      group:
+                        type: string
+                        default: traefik.io
+                        enum: [traefik.io]
+                        description: Its API group.
+                      kind:
+                        type: string
+                        default: Middleware
+                        enum: [Middleware]
+                        description: Its kind.
+                      name:
+                        type: string
+                        maxLength: 253
+                        description: Its name, in this namespace.
             status:
               type: object
               properties:

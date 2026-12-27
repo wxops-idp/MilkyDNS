@@ -64,6 +64,10 @@ func (s scene) run(t *testing.T) *fnv1.RunFunctionResponse {
 		Credentials:       map[string]*fnv1.Credentials{},
 	}
 	for k, v := range s.required {
+		req.RequiredResources[k] = &fnv1.Resources{}
+		if v == "" {
+			continue // asked for, and not found
+		}
 		req.RequiredResources[k].Items = []*fnv1.Resource{{Resource: resource.MustStructJSON(v)}}
 	}
 	for k, v := range s.observed {
@@ -281,5 +285,22 @@ func TestTheServiceMayHaveAnotherName(t *testing.T) {
 	}
 	if statusOf(rsp)["host"] != host {
 		t.Errorf("host = %v: the name others call is the export's", statusOf(rsp)["host"])
+	}
+}
+
+func TestTheTeamsMiddlewareComesAfterTheCallerCheck(t *testing.T) {
+	s := sharing(t, refuses)
+	s.xr = strings.Replace(export, `"allowedClusters"`, `"extensionRefs":[{"group":"traefik.io","kind":"Middleware","name":"limit"},{"group":"traefik.io","kind":"Middleware","name":"log"}],"allowedClusters"`, 1)
+	s.required[extensionKey+"limit"], s.required[extensionKey+"log"] = `{"apiVersion":"traefik.io/v1alpha1","kind":"Middleware"}`, `{"apiVersion":"traefik.io/v1alpha1","kind":"Middleware"}`
+	rsp := s.run(t)
+	is(t, rsp, "Accepted", "Accepted", yes)
+	for i, want := range []any{at(objects(rsp)["caller-check"], "metadata", "name"), "limit", "log", nil} {
+		if got := at(objects(rsp)["route"], "spec", "rules", 0, "filters", i, "extensionRef", "name"); got != want {
+			t.Errorf("filter %d = %v, want %v", i, got, want)
+		}
+	}
+	s.required[extensionKey+"log"] = ""
+	if msg := is(t, s.run(t), "Accepted", "NoExtension", no); !strings.Contains(msg, "Middleware ai/log does not exist") {
+		t.Errorf("message = %q", msg)
 	}
 }

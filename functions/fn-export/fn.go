@@ -31,6 +31,7 @@ const (
 	serviceKey   = "service"
 	endpointsKey = "endpoints"
 	traefikKey   = "gateway-service"
+	extensionKey = "extension-" // and its name
 
 	// soon is when to run again while something is wrong; otherwise it is a minute.
 	soon = 15 * time.Second
@@ -80,6 +81,9 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 		serviceKey:   byName("v1", "Service", ns, service),
 		endpointsKey: {ApiVersion: "discovery.k8s.io/v1", Kind: "EndpointSlice", Namespace: &ns, Match: withLabel("kubernetes.io/service-name", service)},
 	}
+	for _, e := range deref(spec.ExtensionRefs) {
+		want[extensionKey+deref(e.Name)] = byName("traefik.io/v1alpha1", "Middleware", ns, deref(e.Name))
+	}
 	if ref := deref(xc.GatewayServiceRef); deref(ref.Name) != "" {
 		want[traefikKey] = byName("v1", "Service", deref(ref.Namespace), deref(ref.Name))
 	}
@@ -126,6 +130,8 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 		}
 		if problem := noPort(only(required[serviceKey]), service, ns, int64(deref(spec.ServiceRef.Port))); problem != "" {
 			say("Accepted", "NoService", problem, false)
+		} else if problem := noExtension(deref(spec.ExtensionRefs), required, ns); problem != "" {
+			say("Accepted", "NoExtension", problem, false)
 		} else {
 			say("Accepted", "Accepted", "", true)
 		}
@@ -192,6 +198,16 @@ func noPort(service map[string]any, name, ns string, port int64) string {
 		}
 	}
 	return fmt.Sprintf("Service %s/%s has no port %d", ns, name, port)
+}
+
+// noExtension names the first of the team's objects that does not exist, or "". Traefik does not say it: it answers 404 to everybody.
+func noExtension(refs []v1alpha1.XServiceExportSpecExtensionRefsItem, required map[string][]resource.Required, ns string) string {
+	for _, e := range refs {
+		if only(required[extensionKey+deref(e.Name)]) == nil {
+			return fmt.Sprintf("Middleware %s/%s does not exist: nobody gets in without it", ns, deref(e.Name))
+		}
+	}
+	return ""
 }
 
 func hasEndpoint(slices []map[string]any) bool {

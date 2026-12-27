@@ -96,7 +96,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 2.3 `XServiceExport` — an export says why it is not ready, and is ready only once the caller check has refused a call that it must refuse.
 - [x] 2.4 The end-to-end path — a pod in `a` calls a service in `gpu` by name, and the other way round; cluster `b`, not allowed, is refused, and so is one that left the
   fleet although an export still lists it.
-- [ ] 2.5 Middleware — a rate limit attached by the team applies, and is never reached by a refused caller.
+- [x] 2.5 Middleware — a rate limit attached by the team applies, and is never reached by a refused caller.
 - [ ] 2.6 Isolation — with it, only the gateway and the callers named reach the pods; without it, nothing changes for local callers.
 - [ ] 2.7 Guides — sharing a service, by following them.
 
