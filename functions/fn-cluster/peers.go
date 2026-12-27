@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -114,8 +113,3 @@ func call(ctx context.Context, id Identity, host, address string, timeout time.D
 	}
 	return "no connection: " + plain(err)
 }
-
-var ephemeral = regexp.MustCompile(`\S+->\S+: |Get "[^"]*": `)
-
-// plain is an error without what differs from one call to the next: a status that always changes would never let Crossplane rest.
-func plain(err error) string { return ephemeral.ReplaceAllString(err.Error(), "") }
