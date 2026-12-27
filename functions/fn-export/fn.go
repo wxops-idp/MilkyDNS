@@ -121,7 +121,11 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 	case "":
 		allowed, ignored := letIn(deref(spec.AllowedClusters), cluster)
 		status["host"], status["allowed"], status["ignored"] = Host(name, ns, cluster), anySlice(allowed), anySlice(ignored)
-		objects := Render(name, ns, spec, cluster, allowed)
+		pods, _, _ := unstructured.NestedMap(only(required[traefikKey]), "spec", "selector")
+		objects := Render(name, ns, spec, cluster, allowed, only(required[serviceKey]), Gateway{Namespace: deref(deref(xc.GatewayServiceRef).Namespace), Selector: pods})
+		if o, ok := observed["isolation"]; ok && spec.Isolation != nil && objects["isolation"] == nil {
+			desired["isolation"] = &resource.DesiredComposed{Resource: keep(o), Ready: resource.ReadyTrue} // the Service is gone for a moment: stay closed
+		}
 		for _, n := range slices.Sorted(maps.Keys(objects)) {
 			cd := composed.New()
 			cd.Object = objects[n]
@@ -132,6 +136,8 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 			say("Accepted", "NoService", problem, false)
 		} else if problem := noExtension(deref(spec.ExtensionRefs), required, ns); problem != "" {
 			say("Accepted", "NoExtension", problem, false)
+		} else if spec.Isolation != nil && objects["isolation"] == nil {
+			say("Accepted", "CannotIsolate", fmt.Sprintf("Service %s/%s, or Traefik's, selects no pods: there is nothing to close", ns, service), false)
 		} else {
 			say("Accepted", "Accepted", "", true)
 		}

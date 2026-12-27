@@ -59,6 +59,16 @@ Every field, as `kubectl explain xserviceexport.spec --recursive` shows it on a 
 | `spec.extensionRefs[].group` | string | default `traefik.io`; one of `traefik.io` | Its API group. | — |
 | `spec.extensionRefs[].kind` | string | default `Middleware`; one of `Middleware` | Its kind. | — |
 | `spec.extensionRefs[].name` | string | **required**; ≤ 253 chars | Its name, in this namespace. | — |
+| `spec.isolation` | object |  | Closes the Service's pods to everybody in this cluster but the gateway and the callers of allowFrom. Without it, sharing the Service changes nothing for local callers. It needs a network that enforces NetworkPolicy. | A NetworkPolicy. |
+| `spec.isolation.allowFrom` | []object | default `[]`; ≤ 20 items | Who else may reach the pods, on every port. Remember monitoring. | — |
+| `spec.isolation.allowFrom[].podSelector` | object |  | Pods with these labels, in this namespace, or in the namespaces selected beside it. | — |
+| `spec.isolation.allowFrom[].podSelector.matchLabels` | map[string]string | ≤ 10 entries | Labels that all have to match. None means every pod. | — |
+| `spec.isolation.allowFrom[].namespaceSelector` | object |  | Every pod of the namespaces with these labels, or those selected beside it. | — |
+| `spec.isolation.allowFrom[].namespaceSelector.matchLabels` | map[string]string | ≤ 10 entries | Labels that all have to match. None means every namespace. | — |
+
+The API server also refuses an XR that breaks one of these rules:
+
+- `spec.isolation.allowFrom[]`: give a podSelector, a namespaceSelector, or both
 
 <!-- /fields -->
 
@@ -85,6 +95,7 @@ kubectl -n ai-suite describe xserviceexport vllm
 |-----------|--------|---------|
 | `Accepted=False` | `NoService` | the Service, or its port, does not exist |
 | `Accepted=False` | `NoExtension` | a `Middleware` of `extensionRefs` does not exist: nobody gets in until it does |
+| `Accepted=False` | `CannotIsolate` | `isolation` is asked for, but the Service selects no pods |
 | `Accepted=False` | `NoCluster`, `NotJoined` | this cluster is not in a fleet yet: what was shared stays as it is |
 | `Accepted=False` | `NotAMember`, `NoGateway` | the `XFleet` does not list this cluster, or not its gateway: nothing is shared |
 | `Accepted=False` | `NeedsGatewayAPI` | the `XCluster` has `routes: IngressRoute`: nothing is shared |

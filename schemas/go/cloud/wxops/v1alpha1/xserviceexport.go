@@ -165,6 +165,33 @@ type XServiceExportSpecExtensionRefsItem struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// XServiceExportSpecIsolationAllowFromItemNamespaceSelector Every pod of the namespaces with these labels, or those selected beside it.
+type XServiceExportSpecIsolationAllowFromItemNamespaceSelector struct {
+	// MatchLabels Labels that all have to match. None means every namespace.
+	MatchLabels *map[string]string `json:"matchLabels,omitempty"`
+}
+
+// XServiceExportSpecIsolationAllowFromItemPodSelector Pods with these labels, in this namespace, or in the namespaces selected beside it.
+type XServiceExportSpecIsolationAllowFromItemPodSelector struct {
+	// MatchLabels Labels that all have to match. None means every pod.
+	MatchLabels *map[string]string `json:"matchLabels,omitempty"`
+}
+
+// XServiceExportSpecIsolationAllowFromItem defines model for .
+type XServiceExportSpecIsolationAllowFromItem struct {
+	// NamespaceSelector Every pod of the namespaces with these labels, or those selected beside it.
+	NamespaceSelector *XServiceExportSpecIsolationAllowFromItemNamespaceSelector `json:"namespaceSelector,omitempty"`
+
+	// PodSelector Pods with these labels, in this namespace, or in the namespaces selected beside it.
+	PodSelector *XServiceExportSpecIsolationAllowFromItemPodSelector `json:"podSelector,omitempty"`
+}
+
+// XServiceExportSpecIsolation Closes the Service's pods to everybody in this cluster but the gateway and the callers of allowFrom. Without it, sharing the Service changes nothing for local callers. It needs a network that enforces NetworkPolicy. Written into: a NetworkPolicy.
+type XServiceExportSpecIsolation struct {
+	// AllowFrom Who else may reach the pods, on every port. Remember monitoring.
+	AllowFrom *[]XServiceExportSpecIsolationAllowFromItem `json:"allowFrom,omitempty"`
+}
+
 // XServiceExportSpecServiceRef The Service that answers.
 type XServiceExportSpecServiceRef struct {
 	// Name Its name, in this namespace. The default is the name of this object. Written into: the HTTPRoute.
@@ -184,6 +211,9 @@ type XServiceExportSpec struct {
 
 	// ExtensionRefs The gateway's own objects in this namespace, such as a rate limit, applied in this order to calls that the caller check let in. Written into: the HTTPRoute, after the caller check.
 	ExtensionRefs *[]XServiceExportSpecExtensionRefsItem `json:"extensionRefs,omitempty"`
+
+	// Isolation Closes the Service's pods to everybody in this cluster but the gateway and the callers of allowFrom. Without it, sharing the Service changes nothing for local callers. It needs a network that enforces NetworkPolicy. Written into: a NetworkPolicy.
+	Isolation *XServiceExportSpecIsolation `json:"isolation,omitempty"`
 
 	// ServiceRef The Service that answers.
 	ServiceRef *XServiceExportSpecServiceRef `json:"serviceRef,omitempty"`

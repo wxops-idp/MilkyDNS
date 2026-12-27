@@ -4,6 +4,7 @@ package tests
 
 import (
 	"encoding/json"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -165,4 +166,31 @@ func TestTheTeamsRateLimitAppliesAfterTheCallerCheck(t *testing.T) {
 	if got := member(t, "gpu")(); strings.HasPrefix(got, "200") {
 		t.Errorf("without its limit, the service still answers %s", got)
 	}
+}
+
+func TestIsolationLeavesOnlyTheGatewayAndTheCallersNamed(t *testing.T) {
+	inFleet(t, "GatewayAPI")
+	apply(t, shop)
+	apply(t, "apiVersion: v1\nkind: Namespace\nmetadata: {name: shop-monitoring}\n"+
+		"---\n"+strings.ReplaceAll(strings.TrimPrefix(app, "\n"), "namespace: default", "namespace: shop-monitoring"))
+	kubectl(t, "-n", "shop-monitoring", "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
+	from := func(ns string) func() string {
+		return func() string {
+			out, _ := exec.Command("kubectl", "-n", ns, "exec", "app", "--", "curl", "-s", "-m", "3", "-o", "/dev/null", "-w", "%{http_code}", "http://web.shop.svc.cluster.local").Output()
+			return string(out)
+		}
+	}
+
+	apply(t, export("gpu"))
+	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
+	eventually(t, 30*time.Second, "200", from("default"))
+
+	kubectl(t, "-n", "shop", "patch", "xserviceexport", "web", "--type=merge", "-p",
+		`{"spec":{"isolation":{"allowFrom":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"shop-monitoring"}}}]}}}`)
+	eventually(t, time.Minute, "000", from("default"))
+	eventually(t, 30*time.Second, "200", from("shop-monitoring"))
+	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))
+
+	kubectl(t, "-n", "shop", "patch", "xserviceexport", "web", "--type=json", "-p", `[{"op":"remove","path":"/spec/isolation"}]`)
+	eventually(t, time.Minute, "200", from("default"))
 }

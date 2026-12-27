@@ -82,6 +82,41 @@ spec:
                         type: string
                         maxLength: 253
                         description: Its name, in this namespace.
+                isolation:
+                  type: object
+                  description: >-
+                    Closes the Service's pods to everybody in this cluster but the gateway and the callers of allowFrom. Without it, sharing the Service changes
+                    nothing for local callers. It needs a network that enforces NetworkPolicy. Written into: a NetworkPolicy.
+                  properties:
+                    allowFrom:
+                      type: array
+                      maxItems: 20
+                      default: []
+                      description: Who else may reach the pods, on every port. Remember monitoring.
+                      items:
+                        type: object
+                        x-kubernetes-validations:
+                          - rule: has(self.podSelector) || has(self.namespaceSelector)
+                            message: "give a podSelector, a namespaceSelector, or both"
+                        properties:
+                          podSelector:
+                            type: object
+                            description: Pods with these labels, in this namespace, or in the namespaces selected beside it.
+                            properties:
+                              matchLabels:
+                                type: object
+                                maxProperties: 10
+                                additionalProperties: {type: string}
+                                description: Labels that all have to match. None means every pod.
+                          namespaceSelector:
+                            type: object
+                            description: Every pod of the namespaces with these labels, or those selected beside it.
+                            properties:
+                              matchLabels:
+                                type: object
+                                maxProperties: 10
+                                additionalProperties: {type: string}
+                                description: Labels that all have to match. None means every namespace.
             status:
               type: object
               properties:

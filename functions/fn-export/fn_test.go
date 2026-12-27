@@ -304,3 +304,36 @@ func TestTheTeamsMiddlewareComesAfterTheCallerCheck(t *testing.T) {
 		t.Errorf("message = %q", msg)
 	}
 }
+
+func TestIsolationClosesThePodsToAllButTheGatewayAndTheCallersNamed(t *testing.T) {
+	s := sharing(t, refuses)
+	if objects(s.run(t))["isolation"] != nil {
+		t.Error("a NetworkPolicy that nobody asked for")
+	}
+	s.xr = strings.Replace(export, `"allowedClusters"`, `"isolation":{"allowFrom":[{"namespaceSelector":{"matchLabels":{"team":"monitoring"}}},{"podSelector":{}}]},"allowedClusters"`, 1)
+	s.required[serviceKey] = `{"apiVersion":"v1","kind":"Service","spec":{"selector":{"app":"vllm"},"ports":[{"port":8000,"targetPort":"api"}]}}`
+	s.required[traefikKey] = `{"apiVersion":"v1","kind":"Service","spec":{"clusterIP":"127.0.0.1","selector":{"app":"traefik"}}}`
+	rsp := s.run(t)
+	policy := at(objects(rsp)["isolation"], "spec")
+	for _, tc := range []struct{ got, want any }{
+		{at(policy, "podSelector", "matchLabels", "app"), "vllm"},
+		{at(policy, "ingress", 0, "from", 0, "podSelector", "matchLabels", "app"), "traefik"},
+		{at(policy, "ingress", 0, "from", 0, "namespaceSelector", "matchLabels", "kubernetes.io/metadata.name"), "edge"},
+		{at(policy, "ingress", 0, "ports", 0, "port"), "api"},
+		{at(policy, "ingress", 1, "from", 0, "namespaceSelector", "matchLabels", "team"), "monitoring"},
+		{at(policy, "ingress", 1, "from", 0, "podSelector"), nil},
+		{at(policy, "ingress", 1, "from", 1, "podSelector") != nil, true},
+		{at(policy, "ingress", 1, "ports"), nil},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("got %v, want %v in %v", tc.got, tc.want, policy)
+		}
+	}
+
+	s.required[serviceKey] = service // it selects no pods
+	is(t, s.run(t), "Accepted", "CannotIsolate", no)
+	s.observed["isolation"] = `{"apiVersion":"networking.k8s.io/v1","kind":"NetworkPolicy","metadata":{"name":"milkydns-vllm"},"spec":{"podSelector":{}}}`
+	if objects(s.run(t))["isolation"] == nil {
+		t.Error("the pods were opened because the Service was gone for a moment")
+	}
+}
