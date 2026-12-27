@@ -11,7 +11,7 @@ has_children: true
 Install the Configuration package, then create a first resource.
 {: .fs-5 .fw-300 }
 
-New to MilkyDNS? Read the [Concepts](concepts.md) first: what it does, in five minutes.
+New to MilkyDNS? Read the [Concepts](concepts.md) first: what it does, in five minutes. [Certificates](certificates.md) explains how clusters trust each other.
 
 1. TOC
 {:toc}

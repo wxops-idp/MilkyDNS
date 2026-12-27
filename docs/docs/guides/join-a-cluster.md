@@ -25,7 +25,8 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -days 3650 -subj "
 
 > [!WARNING]
 >
-> Whoever has `fleet-ca.key` can pass for any cluster. If it is lost, every cluster has to join again.
+> Whoever has `fleet-ca.key` can pass for any cluster. If it is lost, every cluster needs a
+> certificate of a new one: see [Certificates](../certificates.md#replace-the-fleet-ca).
 
 ## Step 2. Sign the cluster's certificate
 
@@ -68,11 +69,25 @@ kubectl wait xcluster/gpu --for=condition=RoutesReady --timeout=3m
 
 ## Step 5. Forward the fleet's names
 
-The cluster's own DNS sends the zone to MilkyDNS, once. This is the address to use:
+The cluster's own DNS sends the zone to MilkyDNS, once. It is the DNS of every pod, so go in this order.
+
+**First, ask MilkyDNS's DNS directly.** Nothing in the cluster changes yet. The address in the answer must be the one of the last line, this cluster's own Traefik:
 
 ```bash
-kubectl get xcluster gpu -o jsonpath='{.status.dnsAddress}{"\n"}'
+DNS=$(kubectl get xcluster gpu -o jsonpath='{.status.dnsAddress}')
+kubectl run dnstest --image=busybox:1.36 --restart=Never -- nslookup whoami.demo.gpu.wxops.internal $DNS
+kubectl wait pod/dnstest --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s
+kubectl logs dnstest; kubectl delete pod dnstest
+kubectl -n traefik get svc traefik -o jsonpath='{.spec.clusterIP}{"\n"}'
 ```
+
+| Answer | Means |
+|--------|-------|
+| Traefik's address | go on |
+| `REFUSED` | the name does not end with your fleet's zone |
+| `connection timed out` | the DNS of MilkyDNS cannot be reached: look at `kubectl -n milkydns-system get pods` |
+
+**Then add the block,** in the place that belongs to your distribution:
 
 | Distribution | Where |
 |--------------|-------|
@@ -81,8 +96,9 @@ kubectl get xcluster gpu -o jsonpath='{.status.dnsAddress}{"\n"}'
 | EKS | the CoreDNS add-on's configuration, `corefile` |
 | GKE | ConfigMap `kube-dns` in `kube-system`, `stubDomains` |
 | Talos, kubeadm, kind | ConfigMap `coredns` in `kube-system` |
+| Any of them with NodeLocal DNSCache | ConfigMap `node-local-dns` in `kube-system`, instead of the above |
 
-Everywhere but on GKE it is this block, with your address:
+Everywhere but on GKE it is this block, with the address in `$DNS`:
 
 ```text
 wxops.internal:53 {
@@ -90,9 +106,22 @@ wxops.internal:53 {
 }
 ```
 
+Only names of this zone are sent to MilkyDNS. If its DNS fails, only they stop resolving.
+
+**NodeLocal DNSCache** answers pods before the cluster's DNS does. By default it sends every name outside `cluster.local` to the node's own DNS, so a block in the
+cluster's DNS is never used. `kubectl -n kube-system get daemonset node-local-dns` says whether you have it. Its block also needs the `bind` line of the other
+blocks in that ConfigMap.
+
+**Last, wait and try** as in step 6. If it fails there but the check above worked, the problem is in the block, not in MilkyDNS. To go back, remove the block.
+
+> [!WARNING]
+>
+> This is the DNS of the whole cluster. Use the distribution's own hook where there is one: a file that the distribution manages is overwritten at its next update.
+> Then wait instead of restarting: CoreDNS with the `reload` plugin takes a new file within a minute or two, and keeps the old one if the new one has a mistake.
+
 > [!NOTE]
 >
-> Tested on kind. For the others, check the block against the distribution's own documentation.
+> Tested on kind. The other rows come from each project's documentation or default configuration: try them on a test cluster first.
 
 ## Step 6. Try it
 
@@ -148,4 +177,5 @@ Then name `traefik-fleet` in `gatewayServiceRef`, and its address in the `XFleet
 
 ## Renew
 
-Sign a new certificate and replace the Secret. Traefik uses it within seconds, without a restart. `kubectl get xcluster` shows when the current one expires.
+Sign a new certificate and replace the Secret. Traefik uses it within seconds, without a restart. [Certificates](../certificates.md) has the commands, and what to do
+when one has expired or was stolen.
