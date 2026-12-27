@@ -54,38 +54,42 @@ func TestNobodyGetsAroundTheCallerCheck(t *testing.T) {
 		return "{routes: [{kind: Rule, match: '" + m + "', services: [{name: x, port: 80}]}]}"
 	}
 
-	const attach, name = "takes only routes with the caller check", "belong to the fleet"
-	for what, tc := range map[string]struct{ manifest, want string }{
-		"a route on the fleet's gateway":                 {manifest(gw, "HTTPRoute", "{parentRefs: [{name: milkydns-cluster, namespace: milkydns-system}], "+backend+"}"), attach},
-		"a route on the hub's gateway":                   {manifest(gw, "HTTPRoute", "{parentRefs: [{name: other}, {name: milkydns-fleet, namespace: milkydns-system}], "+backend+"}"), attach},
-		"a gRPC route on it":                             {manifest(gw, "GRPCRoute", "{parentRefs: [{name: milkydns-cluster, namespace: milkydns-system}], "+backend+"}"), attach},
-		"a fleet name on a gateway of its own":           {manifest(gw, "Gateway", "{gatewayClassName: traefik, listeners: [{name: x, protocol: HTTP, port: 8000, hostname: pay.demo.a.wxops.internal}]}"), name},
-		"a fleet name on a route of its own":             {manifest(gw, "HTTPRoute", "{parentRefs: [{name: mine}], hostnames: [pay.demo.a.wxops.internal], "+backend+"}"), name},
-		"a fleet name in an Ingress":                     {manifest(net, "Ingress", rule("host: pay.demo.a.wxops.internal, ")), name},
-		"a fleet name in an IngressRoute":                {manifest(tr, "IngressRoute", match("Host(`pay.demo.a.WXOPS.internal`)")), name},
-		"a fleet name in the pattern of an IngressRoute": {manifest(tr, "IngressRoute", match(`HostRegexp(`+"`"+`^.+\.wxops\.internal$`+"`"+`)`)), name},
-		"the gateway's own name for raw TCP":             {manifest(tr, "IngressRouteTCP", "{routes: [{match: 'HostSNI(`gw.a.wxops.internal`)', services: [{name: x, port: 80}]}]}"), name},
+	for what, m := range map[string]string{
+		"a route on the fleet's gateway": manifest(gw, "HTTPRoute", "{parentRefs: [{name: milkydns-cluster, namespace: milkydns-system}], "+backend+"}"),
+		"a route on the hub's gateway":   manifest(gw, "HTTPRoute", "{parentRefs: [{name: other}, {name: milkydns-fleet, namespace: milkydns-system}], "+backend+"}"),
+		"a gRPC route on it":             manifest(gw, "GRPCRoute", "{parentRefs: [{name: milkydns-cluster, namespace: milkydns-system}], "+backend+"}"),
 	} {
-		if got := asTeam(tc.manifest, "apply", "--dry-run=server", "-f", "-"); !strings.Contains(got, tc.want) {
+		if got := asTeam(m, "apply", "--dry-run=server", "-f", "-"); !strings.Contains(got, "takes only routes with the caller check") {
 			t.Errorf("%s: %s", what, got)
 		}
 	}
 
-	// Everything else stays the team's own business, in every shape it may have.
+	// Everything else is none of its business, in every shape it may have.
 	for what, m := range map[string]string{
-		"a route on its own gateway":     manifest(gw, "HTTPRoute", "{parentRefs: [{name: milkydns-cluster}], hostnames: [shop.example.test], "+backend+"}"),
-		"a route without a host":         manifest(gw, "HTTPRoute", "{parentRefs: [{name: mine}], "+backend+"}"),
-		"a gateway without a host":       manifest(gw, "Gateway", "{gatewayClassName: traefik, listeners: [{name: x, protocol: HTTP, port: 8000}]}"),
-		"an Ingress without a host":      manifest(net, "Ingress", rule("")),
-		"an Ingress with only a default": manifest(net, "Ingress", "{defaultBackend: {service: {name: x, port: {number: 80}}}}"),
-		"an IngressRoute":                manifest(tr, "IngressRoute", match("Host(`shop.example.test`)")),
-		"a Middleware":                   manifest(tr, "Middleware", "{headers: {customResponseHeaders: {X-A: b}}}"),
-		"a NetworkPolicy":                manifest(net, "NetworkPolicy", "{podSelector: {}}"),
-		"a BackendTLSPolicy":             manifest(gw, "BackendTLSPolicy", "{targetRefs: [{group: '', kind: Service, name: x}], validation: {hostname: x.example.test, wellKnownCACertificates: System}}"),
+		"a route on its own gateway":      manifest(gw, "HTTPRoute", "{parentRefs: [{name: milkydns-cluster}], hostnames: [shop.example.test], "+backend+"}"),
+		"a route without a host":          manifest(gw, "HTTPRoute", "{parentRefs: [{name: mine}], "+backend+"}"),
+		"a gateway without a host":        manifest(gw, "Gateway", "{gatewayClassName: traefik, listeners: [{name: x, protocol: HTTP, port: 8000}]}"),
+		"an Ingress without a host":       manifest(net, "Ingress", rule("")),
+		"an Ingress with only a default":  manifest(net, "Ingress", "{defaultBackend: {service: {name: x, port: {number: 80}}}}"),
+		"even a fleet name in an Ingress": manifest(net, "Ingress", rule("host: pay.demo.a.wxops.internal, ")),
+		"an IngressRoute":                 manifest(tr, "IngressRoute", match("Host(`shop.example.test`)")),
+		"a Middleware":                    manifest(tr, "Middleware", "{headers: {customResponseHeaders: {X-A: b}}}"),
+		"a NetworkPolicy":                 manifest(net, "NetworkPolicy", "{podSelector: {}}"),
+		"a BackendTLSPolicy":              manifest(gw, "BackendTLSPolicy", "{targetRefs: [{group: '', kind: Service, name: x}], validation: {hostname: x.example.test, wellKnownCACertificates: System}}"),
 	} {
 		if got := asTeam(m, "apply", "--dry-run=server", "-f", "-"); !strings.Contains(got, "created (server dry run)") {
 			t.Errorf("%s was refused: %s", what, got)
 		}
+	}
+
+	// A fleet name claimed elsewhere is not served to the fleet: Traefik does not mix it with the fleet's own TLS settings.
+	apply(t, manifest(tr, "IngressRoute", "{entryPoints: [websecure], routes: [{kind: Rule, match: 'Host(`steal.demo.a.wxops.internal`)', "+
+		"services: [{kind: TraefikService, name: api@internal}]}], tls: {}}"))
+	time.Sleep(3 * time.Second)
+	if rsp, err := as(t, "b", read(t, "hub.address")).Do(request(t, "https://gw.a.wxops.internal", "steal.demo.a.wxops.internal")); err != nil || rsp.StatusCode != 421 {
+		t.Errorf("a fleet name claimed by an IngressRoute: %v, %v; want 421", rsp, err)
+	} else {
+		_ = rsp.Body.Close()
 	}
 
 	const generated = "this object is generated"

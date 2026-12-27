@@ -43,13 +43,12 @@ Do not edit them: Crossplane sets them back.
 
 ## What the admission policy refuses
 
-To everybody but Crossplane and cluster administrators:
+Only two things, to everybody but Crossplane and cluster administrators. No other route, gateway or `Ingress` of the cluster concerns it:
 
 | You see | Do this instead |
 |---------|-----------------|
 | `milkydns: this object is generated` | change the `XCluster` or `XFleet` it belongs to |
 | `milkydns: the fleet's gateway takes only routes with the caller check` | attach the route to a gateway of your own |
-| `milkydns: names of the zone … belong to the fleet` | use another host name |
 
 ## Crossplane's, worth knowing
 

@@ -20,7 +20,10 @@ Three layers:
 | **Caller check** | every request | **a Traefik plugin** |
 
 The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
-generates, attach a route to the fleet's gateway, or use a fleet name in another route. Without it, a team could publish a service there with no caller check.
+generates, or attach a route to the fleet's gateway. Without it, a team could publish a service there with no caller check.
+
+**It concerns nothing else in the cluster.** Other routes, gateways, `Middleware`s and every `Ingress` pass without being looked into, and what the policy cannot read
+passes too: a tool that can block other teams' routes is not adopted.
 
 The admission policy asks Kubernetes RBAC who may pass: whoever may `manage` `fleetgateways.wxops.cloud`, a permission that `deploy/crossplane.yaml` gives to Crossplane
 and that stands for no real resource. So it does not depend on the name of a ServiceAccount, and cluster administrators pass, as everywhere. Kubernetes' garbage
@@ -69,8 +72,8 @@ To live with:
 - With Gateway API, Traefik asks for the client certificate on a listener only once it has a route. `XCluster` always gives it one, which leads nowhere.
 - Traefik reports a route as resolved even when its middleware is missing: the call above finds that too.
 - Whoever can edit the `Middleware` can change who gets in: the admission policy protects every generated route, `Middleware` and trust setting (`tests/guard_test.go`).
-- The policy looks at every route, `Ingress` and `Middleware` of the cluster, and refuses if it cannot decide. A mistake in it would block other teams' routes, so its
-  tests cover those in every shape too.
+- A team can still use a fleet name in a route of its own. Other clusters do not reach it: Traefik answers 421, because its TLS settings are not the fleet's (tested).
+  Inside the cluster it could answer local callers on port 80, as any team can take any name on a shared Traefik.
 - Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).
 
 ## Open: a more mature option

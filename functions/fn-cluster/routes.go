@@ -21,7 +21,7 @@ type object = map[string]any
 // peer. The gateway takes routes of other namespaces only once it is guarded.
 func Render(cluster string, spec v1alpha1.XClusterSpec, f File, t Traefik, ca string, guarded bool) map[string]object {
 	out := map[string]object{}
-	guard(out, f)
+	guard(out)
 	dns(out, spec, f, t)
 	exports := false
 	for _, c := range f.Clusters {
