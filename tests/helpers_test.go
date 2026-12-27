@@ -78,6 +78,7 @@ func joinPeer(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 	eventually(t, 3*time.Minute, "True Rendered", func() string { return peerReason(t, "RoutesReady") })
+	peer(t, "-n", "demo", "wait", "xserviceexport", "--all", "--for=condition=Protected", "--timeout=2m")
 }
 
 // peerReason is a condition of gpu's XCluster: its status and reason. It makes Crossplane look now.

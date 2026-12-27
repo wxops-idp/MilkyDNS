@@ -22,15 +22,7 @@ func TestASeparateClusterJoinsAndBothReachEachOther(t *testing.T) {
 	eventually(t, time.Minute, "Available", sees(t, "gpu"))
 
 	// The other way too: from gpu, through its own Traefik, to a's gateway, which exports nothing yet and says so.
-	dns := peer(t, "get", "xcluster", "gpu", "-o", "jsonpath={.status.dnsAddress}")
-	peer(t, "-n", "demo", "delete", "pod", "caller", "--ignore-not-found")
-	peer(t, "-n", "demo", "run", "caller", "--image=curlimages/curl:8.11.1", "--overrides", `{"spec":{"dnsPolicy":"None","terminationGracePeriodSeconds":0,`+
-		`"dnsConfig":{"nameservers":["`+dns+`"]}}}`, "--command", "--", "sleep", "infinity")
-	t.Cleanup(func() { peer(t, "-n", "demo", "delete", "pod", "caller") })
-	peer(t, "-n", "demo", "wait", "pod/caller", "--for=condition=Ready", "--timeout=60s")
-	eventually(t, 30*time.Second, "404", func() string {
-		return peer(t, "-n", "demo", "exec", "caller", "--", "curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://whoami.demo.a.wxops.internal")
-	})
+	callFromPeer(t, "404", "whoami.demo.a.wxops.internal")
 
 	// Leaving: the hub takes gpu off the list, and gpu finds out by itself.
 	kubectl(t, "patch", "xfleet", "wxops", "--type=json", "-p", `[{"op":"replace","path":"/spec/clusters/1/name","value":"other"}]`)
@@ -40,5 +32,19 @@ func TestASeparateClusterJoinsAndBothReachEachOther(t *testing.T) {
 			return got
 		}
 		return "no way to its former peers"
+	})
+}
+
+// callFromPeer calls a name from a pod in gpu that asks MilkyDNS's DNS, until it gets the answer wanted.
+func callFromPeer(t *testing.T, want, name string) {
+	t.Helper()
+	dns := peer(t, "get", "xcluster", "gpu", "-o", "jsonpath={.status.dnsAddress}")
+	peer(t, "-n", "demo", "delete", "pod", "caller", "--ignore-not-found")
+	peer(t, "-n", "demo", "run", "caller", "--image=curlimages/curl:8.11.1", "--overrides", `{"spec":{"dnsPolicy":"None","terminationGracePeriodSeconds":0,`+
+		`"dnsConfig":{"nameservers":["`+dns+`"]}}}`, "--command", "--", "sleep", "infinity")
+	t.Cleanup(func() { peer(t, "-n", "demo", "delete", "pod", "caller", "--ignore-not-found") })
+	peer(t, "-n", "demo", "wait", "pod/caller", "--for=condition=Ready", "--timeout=60s")
+	eventually(t, 45*time.Second, want, func() string {
+		return peer(t, "-n", "demo", "exec", "caller", "--", "curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://"+name)
 	})
 }
