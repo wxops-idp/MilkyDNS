@@ -82,6 +82,8 @@ flowchart LR
 | Can a team go around it? | tried as a user with every right on routes | a route on the fleet's gateway is refused; the user's other routes are not touched |
 | Does it disturb our public sites? | ran a public `Ingress` on the same Traefik | it answers as before, and asks nobody for a certificate |
 | Must we restart to renew a certificate? | replaced the Secret | the new one is used within seconds |
+| Can we move to cert-manager and OpenBao without an outage? | moved a cluster, renewed four times and moved back, under constant calls | 5800 of 5800 calls answered |
+| Can we replace the fleet CA in a running fleet? | replaced it with a new key, in three steps | no call failed |
 
 ## What it costs
 
@@ -120,4 +122,4 @@ Each prints one line per question, `PASS` or `FAIL`, and removes its clusters. W
 - clusters on different networks, or behind a cloud's load balancer: so far, everything ran on one machine
 - k3s and managed clusters; the DNS step was tried on kind only
 - heavy load, connections that stay open for long, several copies of Traefik
-- replacing the fleet CA, and renewing certificates with cert-manager and OpenBao
+- OpenBao with storage, unsealing and several copies: only its dev mode was used

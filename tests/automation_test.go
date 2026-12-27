@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"net/url"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -390,4 +392,100 @@ func TestAnExpiredClusterCannotHealItselfButOneHandSignedCertificateStartsItAgai
 	eventually(t, time.Minute, "True Healthy", about(t, "gpu", "CertificateHealthy"))
 	renewNow(t, peer, "milkydns-system", "milkydns-cluster-tls")
 	eventually(t, 2*time.Minute, "OpenBao", signedBy(t))
+}
+
+func TestMovingByFollowingTheGuide(t *testing.T) {
+	managed(t)
+	guide, err := os.ReadFile("../docs/docs/guides/managed-certificates.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	put := func(name string, content []byte) {
+		if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script, err := os.ReadFile(automation + "jwks-to-pem.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put("jwks-to-pem.py", script)
+	put("fleet-ca.crt", fleetCA(t).crt)
+	put("fleet-ca.key", fleetCA(t).key)
+	gpu, _ := filepath.Abs(filepath.Join(setup, "gpu.kubeconfig"))
+
+	// OpenBao as somebody has just installed it, and as the set-up leaves it afterwards.
+	t.Cleanup(func() {
+		newOpenBaoCA(t)
+		peer(t, "-n", "milkydns-system", "delete", "secret", "trial", "--ignore-not-found")
+	})
+	for _, args := range [][]string{{"secrets", "disable", "pki"}, {"auth", "disable", "gpu"}, {"policy", "delete", "sign-gpu"}} {
+		if out, err := bao(t, "", args...); err != nil {
+			t.Fatal(out)
+		}
+	}
+
+	// Its commands in one shell, as a reader has them; and after each part, who signed the certificate in use.
+	commands := "GPU=" + gpu + `
+bao() { kubectl -n openbao exec -i openbao-0 -- env BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=root bao "$@"; }
+signed() { sleep 8; kubectl --kubeconfig $GPU -n milkydns-system get secret milkydns-cluster-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -issuer > $1; }
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=gpu" -addext "subjectAltName=URI:spiffe://wxops.internal/cluster/gpu,DNS:gw.gpu.wxops.internal" -keyout cluster.key -out cluster.csr
+`
+	for _, section := range strings.Split(string(guide), "\n## ")[1:] {
+		title, _, _ := strings.Cut(section, "\n")
+		for _, block := range regexp.MustCompile("(?s)```bash\n(.*?)```").FindAllStringSubmatch(section, -1) {
+			commands += block[1]
+			if strings.HasPrefix(title, "Join") && strings.Contains(block[1], "pki/sign") {
+				commands = strings.TrimSuffix(commands, "\n") + " > joined.json\n"
+			}
+		}
+		switch {
+		case strings.HasPrefix(title, "Step 6"):
+			commands += "signed moved\n"
+		case strings.HasPrefix(title, "Go back"):
+			commands += "signed back\n"
+		}
+	}
+	cmd := exec.Command("bash", "-ec", commands)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "trial.crt: OK") {
+		t.Errorf("no word of the trial:\n%s", out)
+	}
+	for file, want := range map[string]string{"moved": "OpenBao", "back": theFleetCA, "joined.json": "BEGIN CERTIFICATE"} {
+		if got, err := os.ReadFile(filepath.Join(dir, file)); err != nil || !strings.Contains(string(got), want) {
+			t.Errorf("%s = %q, %v; want %s", file, got, err, want)
+		}
+	}
+	if out, err := bao(t, "", "read", "pki/roles/gpu"); err == nil {
+		t.Errorf("the cluster has left, and its role is still there: %s", out)
+	}
+}
+
+func TestTheHubRenewsFromItsOwnOpenBao(t *testing.T) {
+	managed(t)
+	manifest, err := exec.Command(automation+"renew.sh", "a", "http://openbao.openbao:8200", "milkydns-cluster-tls", "fleet.wxops.internal").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply(t, string(manifest))
+	kubectl(t, "-n", "milkydns-system", "wait", "certificate/milkydns-cluster-tls", "--for=condition=Ready", "--timeout=60s")
+	failed, _ := failedCalls(t, "GatewayAPI", func() {
+		renewNow(t, kubectl, "milkydns-system", "milkydns-cluster-tls")
+		eventually(t, time.Minute, "OpenBao", func() string {
+			about(t, "a", "Joined")()
+			if strings.HasPrefix(kubectl(t, "get", "xcluster", "a", "-o", "jsonpath={.status.certificate.signedBy}"), "openbao-") {
+				return "OpenBao"
+			}
+			return "by hand"
+		})
+		eventually(t, time.Minute, "True Pulled", about(t, "gpu", "HubReachable")) // it proves the hub's own name too
+	})
+	if failed != 0 {
+		t.Errorf("%d calls failed", failed)
+	}
 }

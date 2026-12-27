@@ -100,7 +100,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 2.6 Isolation — with it, only the gateway and the callers named reach the pods; without it, nothing changes for local callers.
 - [x] 2.7 Guides — sharing a service, by following them.
 
-**Phase 3 — the life of a certificate** ([step by step](#phase-3-step-by-step))
+**Phase 3 — the life of a certificate** ([step by step](#phase-3-step-by-step)), done 2026-12-27
 
 - [x] Leaving — a removed cluster is refused before its certificate expires (phase 2).
 - [x] 3.1 The path — cert-manager in `gpu` gets its certificate from OpenBao on the hub, through MilkyDNS; OpenBao refuses every other name and login.
@@ -109,7 +109,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] 3.4 Moving — one cluster at a time, to OpenBao and back, with no failed call; joining and leaving when managed.
 - [x] 3.5 Broken automation — OpenBao cut off, or restarted with nothing left: a certificate signed by hand takes over, and the automation takes it back.
 - [x] 3.6 The fleet CA — renewed with the same key, and replaced with a new one; each step has a check before the next.
-- [ ] 3.7 Guides — moving, and going back, by following them.
+- [x] 3.7 Guides — moving, and going back, by following them.
 
 **Phase 4 — v0.1.0**
 

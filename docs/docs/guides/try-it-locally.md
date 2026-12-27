@@ -1,7 +1,7 @@
 ---
 title: Try it on your machine
 parent: Guides
-nav_order: 3
+nav_order: 5
 description: "Two local clusters, and every behaviour of the three kinds one at a time, with what to expect."
 ---
 
@@ -34,6 +34,7 @@ With Docker, kind, helm, openssl and the `crossplane` CLI v2.5.0, in a copy of t
 ```text
 make run
 make e2e-setup
+make e2e-automation   # cert-manager, and OpenBao in dev mode: for step 10
 ```
 
 | Cluster | Is | Has |
@@ -466,7 +467,52 @@ kubectl annotate xcluster a look=good --overwrite > /dev/null
 kubectl wait xcluster/a --for=condition=Joined --timeout=2m
 ```
 
-## Step 10. Without Gateway API
+## Step 10. Managed certificates, and back
+
+```mermaid
+flowchart LR
+    CM["cert-manager in gpu"] -->|"signing request"| TG["Traefik gpu"]
+    TG ==>|"through MilkyDNS"| B["OpenBao on the hub"]
+    B -->|"new certificate"| S["Secret milkydns-cluster-tls"]
+```
+
+So far, `gpu` uses a certificate signed by hand. Its DNS has to forward the fleet's names, as in step 5, so that cert-manager finds OpenBao:
+
+```bash
+GDNS=$(kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.dnsAddress}')
+kubectl --kubeconfig $GPU -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | sed '/^wxops.internal:53 {/,/^}/d' > /tmp/Corefile
+printf '\nwxops.internal:53 {\n    forward . %s\n}\n' "$GDNS" >> /tmp/Corefile
+kubectl --kubeconfig $GPU -n kube-system create cm coredns --from-file=Corefile=/tmp/Corefile --dry-run=client -o yaml | kubectl --kubeconfig $GPU replace -f -
+kubectl --kubeconfig $GPU -n kube-system rollout restart deploy/coredns
+kubectl --kubeconfig $GPU -n kube-system rollout status deploy/coredns --timeout=60s
+```
+
+Let cert-manager take over, and renew at once. `renew.sh` prints what [the guide](managed-certificates.md) explains:
+
+```bash
+kubectl -n openbao wait xserviceexport/openbao --for=condition=Protected --timeout=2m
+hack/e2e/automation/renew.sh gpu http://openbao.openbao.a.wxops.internal milkydns-cluster-tls | kubectl --kubeconfig $GPU apply -f -
+sleep 5
+kubectl --kubeconfig $GPU -n milkydns-system patch certificate milkydns-cluster-tls --subresource=status --type=merge \
+  -p '{"status":{"conditions":[{"type":"Issuing","status":"True","reason":"Moved","message":"renew now","lastTransitionTime":"'$(date -u +%FT%TZ)'"}]}}'
+sleep 20; kubectl --kubeconfig $GPU annotate xcluster gpu look=moved --overwrite > /dev/null; sleep 5
+kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.certificate}{"\n"}'
+kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
+```
+
+Expect `signedBy` to be `openbao-…`, and 200. It lives for one hour here, and is renewed every five minutes: look again later. Now back to the one signed by hand:
+
+```bash
+kubectl --kubeconfig $GPU -n milkydns-system delete certificate milkydns-cluster-tls
+kubectl --kubeconfig $GPU -n milkydns-system create secret tls milkydns-cluster-tls --cert=$C/gpu.crt --key=$C/gpu.key --dry-run=client -o yaml | kubectl --kubeconfig $GPU replace -f -
+sleep 5; kubectl --kubeconfig $GPU annotate xcluster gpu look=back --overwrite > /dev/null; sleep 5
+kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.certificate.signedBy}{"\n"}'
+kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
+```
+
+Expect `wxops fleet CA`, and 200.
+
+## Step 11. Without Gateway API
 
 ```mermaid
 flowchart LR
@@ -487,7 +533,7 @@ kubectl -n milkydns-system get gateway,httproute,ingressroute
 kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
 ```
 
-## Step 11. Leave the fleet
+## Step 12. Leave the fleet
 
 ```mermaid
 sequenceDiagram
@@ -519,7 +565,7 @@ kubectl --kubeconfig $GPU annotate xcluster gpu look=leave --overwrite > /dev/nu
 kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{range .status.conditions[?(@.type=="Joined")]}{.status} {.reason}: {.message}{"\n"}{end}'
 ```
 
-## Step 12. Clean up
+## Step 13. Clean up
 
 ```bash
 kubectl delete pod app --grace-period=0 --force
