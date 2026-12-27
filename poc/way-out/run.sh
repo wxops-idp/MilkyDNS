@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # The way out, end to end: a pod in cluster a calls services in cluster gpu, on two temporary kind clusters. KEEP=1 keeps them.
+# ROUTES=IngressRoute uses Traefik's own objects in cluster a, instead of Gateway API.
 set -euo pipefail
 cd "$(dirname "$0")"
 W=$(mktemp -d); CC=../caller-check
@@ -36,6 +37,11 @@ IMG=$(a -n kube-system get deploy coredns -o jsonpath='{.spec.template.spec.cont
 fill() { sed "s/PEER_IP/$IP/; s/PEER_PORT/$PORT/; s#DNS_IMAGE#$IMG#; s/EGRESS_IP/${1:-0.0.0.0}/" a.yaml; }
 sed -n '/^---/q;p' a.yaml | a apply -f - >/dev/null
 fill "$(a -n traefik get svc egress -o jsonpath='{.spec.clusterIP}')" | a apply -f - >/dev/null
+if [ "${ROUTES:-}" = IngressRoute ]; then
+  a -n traefik delete httproute,backendtlspolicy,gateway --all >/dev/null
+  a -n traefik create secret generic fleet-ca --from-file=ca.crt="$W/certs/fleet.crt" >/dev/null
+  a apply -f a-ingressroute.yaml >/dev/null
+fi
 # The one line in the cluster's own DNS. kind has no separate hook, so its ConfigMap is edited.
 D=$(a -n traefik get svc fleet-dns -o jsonpath='{.spec.clusterIP}')
 { a -n kube-system get cm coredns -o jsonpath='{.data.Corefile}'; printf '\nwxops.internal:53 {\n    forward . %s\n}\n' "$D"; } >"$W/Corefile"

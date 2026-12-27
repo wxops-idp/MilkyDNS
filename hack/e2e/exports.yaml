@@ -1,0 +1,176 @@
+# In cluster gpu: what an XServiceExport will make, by hand until it exists. The gateway they hang on comes from gpu's own XCluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami
+  namespace: demo
+spec:
+  selector:
+    matchLabels:
+      app: whoami
+  template:
+    metadata:
+      labels:
+        app: whoami
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami
+  namespace: demo
+spec:
+  selector:
+    app: whoami
+  ports:
+    - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grpc
+  namespace: demo
+spec:
+  selector:
+    matchLabels:
+      app: grpc
+  template:
+    metadata:
+      labels:
+        app: grpc
+    spec:
+      containers:
+        - name: grpc
+          image: registry.k8s.io/e2e-test-images/agnhost:2.53
+          args:
+            - grpc-health-checking
+          ports:
+            - containerPort: 5000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grpc
+  namespace: demo
+spec:
+  selector:
+    app: grpc
+  ports:
+    - port: 5000
+      appProtocol: kubernetes.io/h2c
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: exports
+  namespace: demo
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: milkydns-system
+  to:
+    - group: ""
+      kind: Service
+---
+# The caller check, ADR-004: one list per service.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: allow-a
+  namespace: milkydns-system
+spec:
+  plugin:
+    callercheck:
+      trustDomain: wxops.internal
+      allowedClusters:
+        - a
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: allow-nobody
+  namespace: milkydns-system
+spec:
+  plugin:
+    callercheck:
+      trustDomain: wxops.internal
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-whoami
+  namespace: milkydns-system
+spec:
+  parentRefs:
+    - name: milkydns-cluster
+      sectionName: members
+  hostnames:
+    - whoami.demo.gpu.wxops.internal
+  rules:
+    - filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: allow-a
+      backendRefs:
+        - name: whoami
+          namespace: demo
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-private
+  namespace: milkydns-system
+spec:
+  parentRefs:
+    - name: milkydns-cluster
+      sectionName: members
+  hostnames:
+    - private.demo.gpu.wxops.internal
+  rules:
+    - filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: allow-nobody
+      backendRefs:
+        - name: whoami
+          namespace: demo
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-grpc
+  namespace: milkydns-system
+spec:
+  parentRefs:
+    - name: milkydns-cluster
+      sectionName: members
+  hostnames:
+    - grpc.demo.gpu.wxops.internal
+  rules:
+    - filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: allow-a
+      backendRefs:
+        - name: grpc
+          namespace: demo
+          port: 5000

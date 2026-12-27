@@ -10,6 +10,7 @@ Needs Docker, kind, helm, kubectl and openssl. About 80 seconds, on two temporar
 
 ```bash
 ./run.sh
+ROUTES=IngressRoute ./run.sh   # cluster a without Gateway API
 KEEP=1 ./run.sh   # keeps both clusters; delete them with: kind delete clusters milkydns-a milkydns-gpu
 ```
 
@@ -55,11 +56,12 @@ The certificate to present is set once, on the `Gateway` (`tls.backend.clientCer
 
 ## Results
 
-2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4: all 15 checks pass. Measured once by hand, both clusters on one machine:
+2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4: all 15 checks pass, and on 2026-12-26 the same 15 with `IngressRoute` in
+cluster `a`. A standard `Ingress` cannot do it: its wildcard covers one part of a name, and `<service>.<namespace>` is two. Measured once by hand, both clusters on one machine:
 
 - **Latency:** 0.55 ms through both gateways, against 0.13 ms for a direct call inside `gpu` (median of 2900). A real network adds its own round trip.
 - **Certificate:** a new one was in use 0.8 s after its Secret changed.
 - **DNS:** one call makes 8 lookups instead of 2. Our names have four dots and pods default to `ndots:5`, so the search domains are tried as well.
 
-**Not covered:** clusters on different networks, streaming for minutes, load, several replicas, renewal through OpenBao, the way out through `Ingress`. kind has
+**Not covered:** clusters on different networks, streaming for minutes, load, several replicas, renewal through OpenBao. kind has
 no hook for a stub domain, so `run.sh` edits the `coredns` ConfigMap.

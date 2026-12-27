@@ -11,17 +11,17 @@ rules:
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["gateways", "httproutes", "backendtlspolicies"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  # The same routes through Ingress, and the NetworkPolicy that lets only the gateway reach an exported service.
+  # Lets only the gateway reach an exported service, or the hub's file server.
   - apiGroups: ["networking.k8s.io"]
-    resources: ["ingresses", "networkpolicies"]
+    resources: ["networkpolicies"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # Where a peer's gateway is.
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  # The caller check; with Ingress, also the certificates in and out. Grants nothing until Traefik is installed.
+  # The caller check; and, without Gateway API, the same routes and certificates as Traefik's own objects. Grants nothing until Traefik is installed.
   - apiGroups: ["traefik.io"]
-    resources: ["middlewares", "tlsoptions", "serverstransports"]
+    resources: ["middlewares", "ingressroutes", "tlsoptions", "serverstransports"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   # The one admission policy that guards the fleet's gateway. Kubernetes cannot limit `create` by name; every other write is.
   - apiGroups: ["admissionregistration.k8s.io"]

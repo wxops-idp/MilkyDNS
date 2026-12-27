@@ -36,6 +36,7 @@ jobs:
         run: make run
       - name: Every API's CRD is valid, CEL cost included
         run: make crd-check
-      # Install what your kinds need here (a make target per tool), before the tests.
+      - name: Traefik, certificates and the peer cluster
+        run: make e2e-setup
       - name: End-to-end tests
         run: make e2e

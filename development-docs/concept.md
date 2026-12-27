@@ -1,6 +1,6 @@
 # MilkyDNS — concept
 
-**Status: designed, no kind built yet.** The request path is proven on kind: [the way out](../poc/way-out/README.md) and
+**Status: `XFleet` and `XCluster` are built, `XServiceExport` is not.** The request path is proven on kind: [the way out](../poc/way-out/README.md) and
 [the caller check](../poc/caller-check/README.md). Claims marked *(source)* were only read in upstream docs or code. The plan is
 [RFC-001](rfc/001-first-version.md).
 

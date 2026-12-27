@@ -1,0 +1,24 @@
+# The end-to-end set-up
+
+`make run`, then `make e2e-setup`:
+
+| Cluster | Is | Has |
+|---|---|---|
+| `crossplane-milkydns` | the hub, and cluster `a` | Crossplane, MilkyDNS, Traefik |
+| `milkydns-gpu` | the spoke `gpu` | the same, with the caller check's plugin, and the services of `exports.yaml` |
+
+`exports.yaml` does by hand what an `XServiceExport` will do. No cluster has joined yet: the tests, or you, create the `XFleet` and both `XCluster`s.
+
+To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-locally.md).
+
+Kubeconfigs, certificates and both gateways' addresses are left in `_output/e2e`.
+
+**LoadBalancer Services** get their address from [cloud-provider-kind](https://github.com/kubernetes-sigs/cloud-provider-kind), a real cloud controller for kind. It
+runs in one container, `milkydns-load-balancer`, with access to Docker's socket, and starts one small proxy per Service. It serves every kind cluster on the machine.
+`make e2e-clean` stops it.
+
+**Without it,** for example where Docker's socket must not be shared, a Service can use the node's own address, which `kube-proxy` then answers:
+
+```bash
+kubectl -n traefik patch svc traefik --subresource=status --type=merge -p '{"status":{"loadBalancer":{"ingress":[{"ip":"<node address>"}]}}}'
+```

@@ -48,8 +48,8 @@ and 30 days when automated, renewed after 20: 10 days to notice and repair.
 |---|---|
 | SAN, URI | `spiffe://<trust domain>/cluster/<name>`, exactly one: the only name the caller check trusts |
 | CN | `<name>`: for gateways that can only match the subject, never used by ours |
-| SAN, DNS | `gw.<name>.<zone>`, if the cluster exports: what a caller expects from the gateway |
-| Usage | client, and server if the cluster exports |
+| SAN, DNS | `gw.<name>.<zone>`, if the cluster exports: what a caller expects from the gateway. On the hub also `fleet.<zone>` |
+| Usage | client, and server if the cluster exports or is the hub |
 
 ## Consequences
 

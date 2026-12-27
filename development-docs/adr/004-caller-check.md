@@ -20,7 +20,7 @@ Three layers:
 | **Caller check** | every request | **a Traefik plugin** |
 
 The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
-generates, attach a route to the fleet's gateway, or use a fleet name in an `Ingress`. Without it, a team could publish a service there with no caller check.
+generates, attach a route to the fleet's gateway, or use a fleet name in another route. Without it, a team could publish a service there with no caller check.
 
 The plugin reads the certificate Traefik verified in the TLS handshake, never a header. It lets the request through only when the certificate carries exactly
 one name, `spiffe://<trust domain>/cluster/<name>`, and that cluster is allowed. An empty list allows nobody. The list holds the `allowedClusters` that are still members of the fleet
@@ -60,6 +60,7 @@ To live with:
 
 - **Installing it changes Traefik's own configuration and restarts it.** On k3s that is a `HelmChartConfig`; not tested yet.
 - Traefik calls plugins experimental, and presents local ones as a way to test, so each Traefik upgrade must pass this proof first.
+- With Gateway API, Traefik asks for the client certificate on a listener only once it has a route. `XCluster` always gives it one, which leads nowhere.
 - Traefik reports a route as resolved even when its middleware is missing, so `XServiceExport` must check that itself.
 - Whoever can edit the `Middleware` can change who gets in: the admission policy must protect generated objects.
 - Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).

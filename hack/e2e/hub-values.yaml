@@ -1,0 +1,15 @@
+# Traefik on the hub: the chart's own ports, behind a LoadBalancer.
+providers:
+  kubernetesGateway:
+    enabled: true
+gateway:
+  enabled: false
+service:
+  spec:
+    type: LoadBalancer
+ports:
+  fleet: # a second HTTPS entry point, for the test in which a public Gateway already has the first
+    port: 9443
+    expose:
+      default: false
+    protocol: TCP

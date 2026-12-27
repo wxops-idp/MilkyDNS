@@ -1,0 +1,153 @@
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: xclusters.wxops.cloud
+spec:
+  group: wxops.cloud
+  scope: Cluster
+  names:
+    kind: XCluster
+    plural: xclusters
+    categories: [wxops]
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - {name: Joined, type: string, jsonPath: ".status.conditions[?(@.type=='Joined')].status"}
+        - {name: Hub, type: string, jsonPath: ".status.conditions[?(@.type=='HubReachable')].status"}
+        - {name: Revision, type: string, jsonPath: .status.revision}
+        - {name: Routes, type: string, jsonPath: ".status.conditions[?(@.type=='RoutesReady')].status"}
+        - {name: DNS, type: string, jsonPath: .status.dnsAddress}
+        - {name: Expires, type: string, jsonPath: .status.certificate.expires}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [hub, gatewayServiceRef]
+              description: >-
+                This cluster's membership of a fleet; its name is the cluster's name in the XFleet. Its certificate is the Secret milkydns-cluster-tls, and the
+                fleet CA the ConfigMap milkydns-fleet-ca, both in milkydns-system: store them first.
+              properties:
+                hub:
+                  type: object
+                  required: [host, address]
+                  description: Where the member list is pulled from, about every minute.
+                  properties:
+                    host:
+                      type: string
+                      maxLength: 110
+                      pattern: "^fleet\\.[a-z0-9.-]+$"
+                      description: "The hub's name, fleet.<zone>: the XFleet shows it as status.host. The hub must prove this name with its certificate."
+                    address:
+                      type: string
+                      maxLength: 45
+                      x-kubernetes-validations:
+                        - rule: isIP(self)
+                          message: "an IP address, v4 or v6: no name of the fleet can be resolved before joining it"
+                      description: The IP address of the hub's gateway, called on port 443.
+                routes:
+                  type: string
+                  default: GatewayAPI
+                  enum: [GatewayAPI, IngressRoute]
+                  description: >-
+                    How this cluster's Traefik is configured: with Gateway API objects, or with Traefik's own IngressRoute where Gateway API is not used. The
+                    other clusters need not choose the same.
+                className:
+                  type: string
+                  default: traefik
+                  maxLength: 63
+                  description: "This cluster's GatewayClass. Written into: the Gateway. Not used by IngressRoute."
+                gatewayServiceRef:
+                  type: object
+                  required: [namespace, name]
+                  description: >-
+                    The Service in front of this cluster's Traefik. Its pods call port 80 of its ClusterIP to reach other clusters, which call port 443. Written
+                    into: the answer of the fleet's DNS.
+                  properties:
+                    namespace:
+                      type: string
+                      maxLength: 63
+                      description: The Service's namespace.
+                    name:
+                      type: string
+                      maxLength: 63
+                      description: The Service's name.
+                dns:
+                  type: object
+                  default: {}
+                  description: The CoreDNS that answers the fleet's names in this cluster.
+                  properties:
+                    image:
+                      type: string
+                      maxLength: 500
+                      default: registry.k8s.io/coredns/coredns:v1.14.2
+                      description: "Its image. Written into: the Deployment."
+            status:
+              type: object
+              properties:
+                zone:
+                  type: string
+                  description: The fleet's DNS zone, from the list.
+                trustDomain:
+                  type: string
+                  description: The fleet's trust domain, from the list.
+                revision:
+                  type: string
+                  description: The revision of the list in use. The same as the XFleet's when this cluster is up to date.
+                healthCheckTimeout:
+                  type: string
+                  description: How long to wait for a peer's gateway, from the list.
+                members:
+                  type: array
+                  description: The last list that was accepted. It stays in use while the hub cannot be reached.
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        description: The cluster's name.
+                      address:
+                        type: string
+                        description: The IP address of its gateway. Empty for a cluster that only calls others.
+                peers:
+                  type: array
+                  description: The other members, as this cluster sees them. It calls each gateway about every minute.
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        description: The cluster's name.
+                      state:
+                        type: string
+                        description: >-
+                          Available: the secure connection works. Unavailable: it does not, see reason. NoGateway: it only calls others. It says nothing about the
+                          services behind the gateway, and changes no route.
+                      reason:
+                        type: string
+                        description: What went wrong in the last call.
+                      since:
+                        type: string
+                        format: date-time
+                        description: When the state last changed.
+                      failures:
+                        type: integer
+                        description: Failed calls in a row, counted up to 2. An available peer becomes Unavailable at the second.
+                dnsAddress:
+                  type: string
+                  description: "Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once."
+                certificate:
+                  type: object
+                  description: This cluster's certificate.
+                  properties:
+                    expires:
+                      type: string
+                      format: date-time
+                      description: When it stops working. From then on this cluster is cut off, both ways.
+                    expiresSoon:
+                      type: boolean
+                      description: "Renew it now: a third of its life is left, or 30 days if that is less."
