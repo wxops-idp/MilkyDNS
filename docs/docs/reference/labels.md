@@ -41,6 +41,15 @@ On the pods of two Deployments. Both programs read their configuration only when
 
 Do not edit them: Crossplane sets them back.
 
+## What the admission policy refuses
+
+Only two things, to everybody but Crossplane and cluster administrators. No other route, gateway or `Ingress` of the cluster concerns it:
+
+| You see | Do this instead |
+|---------|-----------------|
+| `milkydns: this object is generated` | change the `XServiceExport`, `XCluster` or `XFleet` it belongs to |
+| `milkydns: the fleet's gateway takes only routes with the caller check` | [share the service](../guides/share-a-service.md), or attach the route to a gateway of your own |
+
 ## Crossplane's, worth knowing
 
 | Key | On | What it does |
@@ -66,7 +75,7 @@ changes too often.
 
 ## Names
 
-All in `milkydns-system`:
+All in `milkydns-system`, except what an export makes, and the admission policy, which belongs to no namespace:
 
 | Name | Kind | Made by |
 |------|------|---------|
@@ -76,3 +85,5 @@ All in `milkydns-system`:
 | `milkydns-cluster` | the gateway | `XCluster` |
 | `milkydns-dns` | the DNS for the fleet's names | `XCluster` |
 | `peer-<cluster>` | the way to one other cluster | `XCluster` |
+| `milkydns-<export>` | in the export's namespace: its route, its caller check and, if asked for, its NetworkPolicy | `XServiceExport` |
+| `milkydns-fleet-gateway` | the admission policy that refuses routes around the caller check | `XCluster` |

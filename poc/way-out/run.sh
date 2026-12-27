@@ -23,10 +23,8 @@ cluster() { # name, then helm arguments
   kubectl -n traefik create configmap fleet-ca --from-file=ca.crt="$W/certs/fleet.crt"
   helm install traefik traefik --repo https://traefik.github.io/charts --version 43.4.0 -n traefik --wait --timeout 3m "$@"
 }
-P='experimental.localPlugins.callercheck.source'
 cluster a -f a-values.yaml >"$W/a.log" 2>&1 & A=$!
-cluster gpu -f "$CC/values.yaml" --set-file "$P.go\.mod=$CC/plugin/go.mod" --set-file "$P.\.traefik\.yml=$CC/plugin/.traefik.yml" \
-  --set-file "$P.callercheck\.go=$CC/plugin/callercheck.go" >"$W/gpu.log" 2>&1 & B=$!
+cluster gpu -f ../../deploy/traefik/callercheck.yaml -f "$CC/values.yaml" >"$W/gpu.log" 2>&1 & B=$!
 wait $A || { tail -5 "$W/a.log"; exit 1; }; wait $B || { tail -5 "$W/gpu.log"; exit 1; }
 
 a() { kubectl --kubeconfig "$W/a.kubeconfig" "$@"; }; gpu() { kubectl --kubeconfig "$W/gpu.kubeconfig" "$@"; }

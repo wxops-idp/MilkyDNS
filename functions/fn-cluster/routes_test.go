@@ -57,7 +57,7 @@ func at(v any, path ...any) any {
 
 func TestEveryPeerWithAGatewayHasOneRoute(t *testing.T) {
 	rsp := offline(t, remembering(three)).run(t)
-	want := []string{"dns-config", "dns-server", "dns-service", "gateway", "members-httproute", "peer-a-address", "peer-a-httproute", "peer-a-service", "peer-a-trust"}
+	want := []string{"dns-config", "dns-server", "dns-service", "gateway", "guard", "guard-binding", "members-httproute", "peer-a-address", "peer-a-httproute", "peer-a-service", "peer-a-trust"}
 	if got := names(rsp); !slices.Equal(got, want) {
 		t.Fatalf("objects = %v\nwant %v: nothing for b, which has no gateway, nor for this cluster", got, want)
 	}
@@ -112,7 +112,7 @@ func TestAClusterThatOnlyCallsOthersHasNoWayIn(t *testing.T) {
 
 func TestTheSameWithTraefiksIngressRoute(t *testing.T) {
 	rsp := offline(t, strings.Replace(remembering(three), "GatewayAPI", "IngressRoute", 1)).run(t)
-	want := []string{"ca", "dns-config", "dns-server", "dns-service", "ingressroute", "peer-a-address", "peer-a-ingressroute", "peer-a-service", "peer-a-trust", "tls"}
+	want := []string{"ca", "dns-config", "dns-server", "dns-service", "guard", "guard-binding", "ingressroute", "peer-a-address", "peer-a-ingressroute", "peer-a-service", "peer-a-trust", "tls"}
 	if got := names(rsp); !slices.Equal(got, want) {
 		t.Fatalf("objects = %v\nwant %v", got, want)
 	}
@@ -160,5 +160,22 @@ func TestLeavingTheFleetRemovesEveryPeer(t *testing.T) {
 	s.xr = remembering(three)
 	if got := names(s.run(t)); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "peer-") }) {
 		t.Errorf("objects = %v", got)
+	}
+}
+
+func TestTheGatewayOpensToOtherNamespacesOnlyOnceItIsGuarded(t *testing.T) {
+	members := func(observed map[string]string) any {
+		s := offline(t, remembering(three))
+		s.observed = observed
+		return at(composedObject(t, s.run(t), "gateway"), "spec", "listeners", 1, "allowedRoutes", "namespaces", "from")
+	}
+	if got := members(nil); got != "Same" {
+		t.Errorf("before the policy exists: %v", got)
+	}
+	if got := members(map[string]string{"guard": ready}); got != "Same" {
+		t.Errorf("before the policy is bound: %v", got)
+	}
+	if got := members(map[string]string{"guard": ready, "guard-binding": ready}); got != "All" {
+		t.Errorf("once it is guarded: %v", got)
 	}
 }

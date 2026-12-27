@@ -12,12 +12,14 @@ span clusters, and disallows names there that target one cluster.
 ## Decision
 
 - The name is `<service>.<namespace>.<cluster>.<zone>`, for example `vllm.ai-suite.gpu.wxops.internal`. It always means that one cluster.
+- `<service>` is the name of the `XServiceExport`, usually the same as the Service's. It is unique in its namespace, so two exports never claim one name, and the
+  Service behind it can change without the callers noticing.
 - The zone is set in the `XFleet`; `wxops.internal` is the default. `.internal` is reserved for private use, so it never meets a public name.
 - A cluster has one name everywhere: in DNS, in its certificate, in `XFleet`, `XCluster` and `allowedClusters`. It is a lowercase DNS label and never reused
   for another cluster while old certificates are valid. `fleet` is taken: `fleet.<zone>` is the hub.
 - In every cluster, our own CoreDNS answers any name of the zone with the local gateway. The gateway decides what exists, not DNS.
 - The cluster's own DNS gets one stub domain, through the distribution's hook where there is one.
-- `<service>.<namespace>.svc.clusterset.local` is kept for services that span clusters, later.
+- `<service>.<namespace>.svc.clusterset.local` is kept for services that span clusters, later ([RFC-003](../rfc/003-one-name-many-clusters.md)).
 
 ## Consequences
 

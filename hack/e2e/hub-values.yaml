@@ -1,7 +1,4 @@
-# Traefik on the hub: the chart's own ports, behind a LoadBalancer.
-providers:
-  kubernetesGateway:
-    enabled: true
+# Traefik on the hub, on top of deploy/traefik/callercheck.yaml: the chart's own ports, behind a LoadBalancer.
 gateway:
   enabled: false
 service:

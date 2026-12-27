@@ -1,16 +1,6 @@
-# Traefik as MilkyDNS needs it; the plugin's files are added with --set-file.
-providers:
-  kubernetesGateway:
-    enabled: true
+# On top of deploy/traefik/callercheck.yaml, which loads the plugin.
 gateway:
   enabled: false
 service:
   spec:
     type: NodePort
-experimental:
-  abortOnPluginFailure: true
-  localPlugins:
-    callercheck:
-      moduleName: github.com/wxops-idp/MilkyDNS/callercheck
-      mountPath: /plugins-local/src/github.com/wxops-idp/MilkyDNS/callercheck
-      type: inlinePlugin

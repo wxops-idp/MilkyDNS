@@ -7,7 +7,7 @@
 | `crossplane-milkydns` | the hub, and cluster `a` | Crossplane, MilkyDNS, Traefik |
 | `milkydns-gpu` | the spoke `gpu` | the same, with the caller check's plugin, and the services of `exports.yaml` |
 
-`exports.yaml` does by hand what an `XServiceExport` will do. No cluster has joined yet: the tests, or you, create the `XFleet` and both `XCluster`s.
+`exports.yaml` has two applications and three `XServiceExport`s. No cluster has joined yet: the tests, or you, create the `XFleet` and both `XCluster`s.
 
 To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-locally.md).
 

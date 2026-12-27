@@ -31,3 +31,7 @@ rules:
     resources: ["validatingadmissionpolicies", "validatingadmissionpolicybindings"]
     resourceNames: ["milkydns-fleet-gateway"]
     verbs: ["update", "patch", "delete"]
+  # Not a real resource: that policy lets through whoever has this permission, and refuses everybody else at the fleet's gateway.
+  - apiGroups: ["wxops.cloud"]
+    resources: ["fleetgateways"]
+    verbs: ["manage"]

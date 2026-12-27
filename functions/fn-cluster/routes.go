@@ -11,13 +11,17 @@ import (
 const (
 	gatewayName = "milkydns-cluster" // of the Gateway, or of what does its part with IngressRoute
 	dnsName     = "milkydns-dns"
+
+	fleetGateway = "milkydns-fleet" // the hub's, made by fn-fleet
 )
 
 type object = map[string]any
 
-// Render returns every object of this cluster, by the name Crossplane keeps it under: its gateway, its DNS, and the way to every peer.
-func Render(cluster string, spec v1alpha1.XClusterSpec, f File, t Traefik, ca string) map[string]object {
+// Render returns every object of this cluster, by the name Crossplane keeps it under: its gateway and what guards it, its DNS, and the way to every
+// peer. The gateway takes routes of other namespaces only once it is guarded.
+func Render(cluster string, spec v1alpha1.XClusterSpec, f File, t Traefik, ca string, guarded bool) map[string]object {
 	out := map[string]object{}
+	guard(out)
 	dns(out, spec, f, t)
 	exports := false
 	for _, c := range f.Clusters {
@@ -40,7 +44,7 @@ func Render(cluster string, spec v1alpha1.XClusterSpec, f File, t Traefik, ca st
 	}}
 	if exports {
 		listeners = append(listeners, object{
-			"name": "members", "protocol": "HTTPS", "port": t.Ways[443].Port, "hostname": "*." + cluster + "." + f.Zone, "allowedRoutes": fromSame(),
+			"name": "members", "protocol": "HTTPS", "port": t.Ways[443].Port, "hostname": "*." + cluster + "." + f.Zone, "allowedRoutes": from(guarded),
 			"tls": object{"mode": "Terminate", "certificateRefs": []any{object{"group": "", "kind": "Secret", "name": tlsSecret}}},
 		})
 		// Traefik asks for the client certificate only once a listener has a route. This one is always there, and leads nowhere.
@@ -173,7 +177,15 @@ func dns(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik) {
 	}}
 }
 
-func fromSame() object { return object{"namespaces": object{"from": "Same"}} }
+func fromSame() object { return from(false) }
+
+// from says whose routes a listener takes: of every namespace, or only of its own.
+func from(everywhere bool) object {
+	if everywhere {
+		return object{"namespaces": object{"from": "All"}}
+	}
+	return object{"namespaces": object{"from": "Same"}}
+}
 
 func meta(name string) object {
 	return object{"name": name, "namespace": namespace, "labels": object{"app.kubernetes.io/name": name, "app.kubernetes.io/part-of": "milkydns"}}

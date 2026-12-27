@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func call(t *testing.T, allowed []string, verified bool, header string, ids ...string) int {
+func call(t *testing.T, allowed []string, verified bool, header string, ids ...string) (int, string) {
 	t.Helper()
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	h, err := New(context.Background(), next, &Config{TrustDomain: "wxops.internal", AllowedClusters: allowed}, "test")
@@ -34,7 +34,7 @@ func call(t *testing.T, allowed []string, verified bool, header string, ids ...s
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	return rec.Code
+	return rec.Code, rec.Header().Get(Refused)
 }
 
 func TestCallerCheck(t *testing.T) {
@@ -57,8 +57,12 @@ func TestCallerCheck(t *testing.T) {
 		"a longer path is not mistaken for a cluster": {[]string{"a"}, true, "", []string{a + "/ns/x"}, 403},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := call(t, tc.allowed, tc.verified, tc.header, tc.ids...); got != tc.want {
+			got, refused := call(t, tc.allowed, tc.verified, tc.header, tc.ids...)
+			if got != tc.want {
 				t.Fatalf("got %d, want %d", got, tc.want)
+			}
+			if (refused == "caller-check") != (tc.want == http.StatusForbidden) {
+				t.Errorf("a %d says %s: %q", got, Refused, refused)
 			}
 		})
 	}

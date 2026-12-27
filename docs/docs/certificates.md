@@ -1,7 +1,7 @@
 ---
 title: Certificates
 parent: Getting started
-nav_order: 2
+nav_order: 4
 description: "What a cluster's certificate is for, how it is checked on every call, and what to do when it is renewed, expires or is stolen."
 ---
 
@@ -132,16 +132,16 @@ by the fleet CA. The certificate signed by hand is then the way to join, and the
 | The wrong one was stored | `BadCertificate`, `… not for cluster a` | store the right one |
 | The automation stopped | the date does not move | sign one by hand with the fleet CA, and replace the Secret |
 | **The key of one cluster was stolen** | nothing: it looks like the real cluster | see [below](#a-clusters-key-was-stolen) |
-| A cluster leaves | | take it off the `XFleet`, and out of the lists of who may call |
+| A cluster leaves | | take it off the `XFleet`: every export refuses it within a minute or two |
 | **The fleet CA must be replaced** | | see [below](#replace-the-fleet-ca) |
 
 ### A cluster's key was stolen
 
 Whoever has it can call what that cluster may call. A new certificate does not help, because the old one still works. The name has to go:
 
-1. Take the cluster off the `XFleet`, and its name out of every list of allowed callers.
+1. Take the cluster off the `XFleet`. Every export refuses the old name within a minute or two, even if it is still in `allowedClusters`.
 2. Sign a certificate with a **new name**, such as `gpu2`.
-3. List the new name, and let the cluster join again with it.
+3. List the new name, let the cluster join again with it, and put it in `allowedClusters` where it is needed.
 
 ### Replace the fleet CA
 

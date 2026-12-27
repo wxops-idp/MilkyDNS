@@ -20,6 +20,8 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
   `Middleware`, are attached with `ExtensionRef`.
 - **Gateway API is the default; Traefik's `IngressRoute` is the other choice,** for a cluster without Gateway API. It does not carry over to another gateway.
   A standard `Ingress` is not an option: its wildcard covers one part of a name, and `<service>.<namespace>` is two ([tested](../../poc/way-out/README.md)).
+- **A cluster that shares services needs Gateway API.** Its team routes must use the TLS settings of the fleet's gateway, in another namespace, and Traefik forbids
+  an `IngressRoute` that unless `allowCrossNamespace` opens it for every team in the cluster. Calling others works either way.
 - **MilkyDNS uses ports 80 and 443 of the Service Traefik already has,** and changes neither: 80 for this cluster's pods, 443 for other clusters. The ports behind
   them are looked up, not configured.
 - A team may attach its own middleware to a service it exports. The caller check always runs first, and cannot be removed or reordered.

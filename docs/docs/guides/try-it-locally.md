@@ -1,14 +1,14 @@
 ---
 title: Try it on your machine
 parent: Guides
-nav_order: 2
-description: "Two local clusters, and every behaviour of XFleet and XCluster one at a time, with what to expect."
+nav_order: 3
+description: "Two local clusters, and every behaviour of the three kinds one at a time, with what to expect."
 ---
 
 # Try it on your machine
 {: .no_toc }
 
-Two kind clusters on one machine, and every behaviour of `XFleet` and `XCluster`, one at a time, with what to expect.
+Two kind clusters on one machine, and every behaviour of the three kinds, one at a time, with what to expect.
 {: .fs-5 .fw-300 }
 
 1. TOC
@@ -39,7 +39,7 @@ make e2e-setup
 | Cluster | Is | Has |
 |---------|----|-----|
 | `crossplane-milkydns` | the hub, and cluster `a` | Crossplane, MilkyDNS, Traefik |
-| `milkydns-gpu` | a spoke, cluster `gpu` | the same, and services to call. Which clusters may call them is set by hand, until `XServiceExport` exists |
+| `milkydns-gpu` | a spoke, cluster `gpu` | the same, and three services shared with `XServiceExport` |
 
 > [!NOTE]
 >
@@ -216,7 +216,7 @@ First, ask MilkyDNS's DNS directly, before the cluster's DNS is changed. The add
 ```bash
 DNS=$(kubectl get xcluster a -o jsonpath='{.status.dnsAddress}')
 kubectl run dnstest --image=busybox:1.36 --restart=Never -- nslookup whoami.demo.gpu.wxops.internal $DNS
-kubectl wait pod/dnstest --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s
+kubectl wait pod/dnstest --for=jsonpath='{.status.phase}'=Succeeded --timeout=3m
 kubectl logs dnstest; kubectl delete pod dnstest
 kubectl -n traefik get svc traefik -o jsonpath='{.spec.clusterIP}{"\n"}'
 ```
@@ -260,7 +260,121 @@ done
 | `nothing.demo.gpu` | 404 | it is not exported |
 | `whoami.demo.mars` | 404 | no such cluster |
 
-## Step 6. Who can be reached
+> [!NOTE]
+>
+> **What `XServiceExport` changes here.** The first three answers come from `gpu`, and each service there is shared by one `XServiceExport`:
+>
+> | | By hand, before | With `XServiceExport` |
+> |---|---|---|
+> | To share a service | write a route, and a caller check with the right list | name the port and the clusters |
+> | If the caller check is forgotten | every cluster of the fleet gets in, and nobody notices | it cannot be: the route is always made with it, and an admission policy refuses one without |
+> | If a cluster leaves the fleet | it gets in until somebody edits the list | it is refused by itself |
+> | Is it really protected? | you hope so | `PROTECTED True`, only after a call that must be refused was refused |
+
+See the protection of `gpu`, and what was created for it:
+
+```bash
+kubectl --kubeconfig $GPU -n demo get xserviceexport
+kubectl --kubeconfig $GPU -n demo get httproute,middleware
+```
+
+### The same with gRPC
+
+`gpu` also shares a gRPC service, `grpc.demo.gpu`, which answers gRPC's standard health check. `curl` can speak it: gRPC is a `POST` over HTTP/2, and the five zero bytes
+are an empty message.
+
+```bash
+GRPC="curl -s --http2-prior-knowledge -H 'content-type: application/grpc' -H 'te: trailers' --data-binary @-"
+kubectl exec app -- sh -c "printf '\0\0\0\0\0' | $GRPC -D - -o /tmp/answer http://grpc.demo.gpu.wxops.internal/grpc.health.v1.Health/Check; od -An -tx1 /tmp/answer"
+```
+
+Expect `HTTP/2 200` and `grpc-status: 0`, which means OK. The last line is the answer: `08 01` at its end says `SERVING`. `grpc-status` comes *after* the answer, in a
+trailer, so it only arrives if both gateways really carry gRPC and not only HTTP.
+
+A method that does not exist. Expect `grpc-status: 12`, "unimplemented": the gRPC server itself says so, in the other cluster.
+
+```bash
+kubectl exec app -- sh -c "printf '\0\0\0\0\0' | $GRPC -D - -o /dev/null http://grpc.demo.gpu.wxops.internal/grpc.health.v1.Health/Nothing" | grep -i grpc-status
+```
+
+The caller check holds for gRPC too. `b` is not on the list of this service. Expect `403`:
+
+```bash
+printf '\0\0\0\0\0' | curl -s -o /dev/null -w '%{http_code}\n' --cacert $C/fleet.crt --cert $C/b.crt --key $C/b.key --resolve gw.gpu.wxops.internal:443:$PEER \
+  -H 'Host: grpc.demo.gpu.wxops.internal' -H 'content-type: application/grpc' -H 'te: trailers' --data-binary @- https://gw.gpu.wxops.internal/grpc.health.v1.Health/Check
+```
+
+> [!NOTE]
+>
+> A gRPC Service needs `appProtocol: kubernetes.io/h2c` on its port, so that Traefik speaks HTTP/2 to its pods. Look at it with
+> `kubectl --kubeconfig $GPU -n demo get service grpc -o yaml`.
+
+## Step 6. Share a service yourself
+
+```mermaid
+flowchart LR
+    subgraph G["Cluster gpu"]
+        P["Pod"] --> TG["Traefik gpu"]
+    end
+    subgraph A["Cluster a"]
+        X["XServiceExport web"] -->|"creates"| C["Route, and the caller check: gpu"]
+        TA["Traefik a"] --> C --> S["Service web"]
+    end
+    TG ==>|"mTLS, as cluster gpu"| TA
+```
+
+What `gpu` shares, and with whom:
+
+```bash
+kubectl --kubeconfig $GPU -n demo get xserviceexport
+```
+
+Now the other way round: a service in `a`, for `gpu`.
+
+```bash
+kubectl create namespace shop
+kubectl -n shop create deployment web --image=traefik/whoami:v1.11 --port=80
+kubectl -n shop expose deployment web --port=80
+kubectl apply -f - <<EOF
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: web
+  namespace: shop
+spec:
+  serviceRef:
+    port: 80
+  allowedClusters:
+    - gpu
+EOF
+kubectl -n shop wait xserviceexport/web --for=condition=Protected --timeout=2m
+kubectl -n shop get xserviceexport
+```
+
+Call it from a pod in `gpu`, which asks MilkyDNS's DNS directly here, so that the DNS of `gpu` need not be changed. Expect 200:
+
+```bash
+GDNS=$(kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.dnsAddress}')
+kubectl --kubeconfig $GPU -n demo run caller --image=curlimages/curl:8.11.1 \
+  --overrides='{"spec":{"dnsPolicy":"None","dnsConfig":{"nameservers":["'$GDNS'"]}}}' --command -- sleep infinity
+kubectl --kubeconfig $GPU -n demo wait pod/caller --for=condition=Ready --timeout=60s
+kubectl --kubeconfig $GPU -n demo exec caller -- curl -s -o /dev/null -w '%{http_code}\n' http://web.shop.a.wxops.internal
+```
+
+`b` has a certificate of the fleet, but is not on the list. Expect `this cluster may not call this service`:
+
+```bash
+curl -s --cacert $C/fleet.crt --cert $C/b.crt --key $C/b.key --resolve gw.a.wxops.internal:443:$HUB -H 'Host: web.shop.a.wxops.internal' https://gw.a.wxops.internal/
+```
+
+Take `gpu` off the list too. Expect 403 within seconds:
+
+```bash
+kubectl -n shop patch xserviceexport web --type=merge -p '{"spec":{"allowedClusters":[]}}'
+sleep 5; kubectl --kubeconfig $GPU -n demo exec caller -- curl -s -o /dev/null -w '%{http_code}\n' http://web.shop.a.wxops.internal
+```
+
+## Step 7. Who can be reached
 
 ```mermaid
 flowchart LR
@@ -296,7 +410,7 @@ sleep 5; kubectl annotate xcluster a look=on --overwrite > /dev/null; sleep 5
 kubectl get xcluster a -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```
 
-## Step 7. The hub goes away
+## Step 8. The hub goes away
 
 ```mermaid
 flowchart LR
@@ -326,7 +440,7 @@ kubectl annotate xfleet wxops crossplane.io/paused-
 kubectl -n milkydns-system rollout status deploy/milkydns-fleet --timeout=2m
 ```
 
-## Step 8. Why it cannot join
+## Step 9. Why it cannot join
 
 ```mermaid
 flowchart LR
@@ -352,7 +466,7 @@ kubectl annotate xcluster a look=good --overwrite > /dev/null
 kubectl wait xcluster/a --for=condition=Joined --timeout=2m
 ```
 
-## Step 9. Without Gateway API
+## Step 10. Without Gateway API
 
 ```mermaid
 flowchart LR
@@ -373,7 +487,7 @@ kubectl -n milkydns-system get gateway,httproute,ingressroute
 kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
 ```
 
-## Step 10. Leave the fleet
+## Step 11. Leave the fleet
 
 ```mermaid
 sequenceDiagram
@@ -405,10 +519,12 @@ kubectl --kubeconfig $GPU annotate xcluster gpu look=leave --overwrite > /dev/nu
 kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{range .status.conditions[?(@.type=="Joined")]}{.status} {.reason}: {.message}{"\n"}{end}'
 ```
 
-## Step 11. Clean up
+## Step 12. Clean up
 
 ```bash
 kubectl delete pod app --grace-period=0 --force
+kubectl delete namespace shop
+kubectl --kubeconfig $GPU -n demo delete pod caller --grace-period=0 --force
 kubectl delete xcluster a --cascade=foreground
 kubectl --kubeconfig $GPU delete xcluster gpu --cascade=foreground
 kubectl delete xfleet wxops --cascade=foreground

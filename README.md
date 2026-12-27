@@ -21,6 +21,7 @@ MilkyDNS is a [Crossplane](https://www.crossplane.io/) Configuration: every reso
 |---|---|
 | [`XFleet`](https://wxops-idp.github.io/MilkyDNS/docs/reference/xfleet.html) | Which clusters belong together; the hub serves the list to them |
 | [`XCluster`](https://wxops-idp.github.io/MilkyDNS/docs/reference/xcluster.html) | One cluster's membership: it pulls the list and shows whom it can reach |
+| [`XServiceExport`](https://wxops-idp.github.io/MilkyDNS/docs/reference/xserviceexport.html) | One Service, shared with the clusters a team names |
 
 ## Quick start
 

@@ -21,7 +21,8 @@ REGISTRY_CONTAINER ?= $(or $(CONTROL_PLANE),crossplane-$(PROJECT))-registry
 GO_FUNCTIONS  := $(patsubst %/,%,$(dir $(wildcard functions/*/go.mod)))
 PY_FUNCTIONS  := $(patsubst %/,%,$(dir $(wildcard functions/*/pyproject.toml)))
 KCL_FUNCTIONS := $(patsubst %/,%,$(dir $(wildcard functions/*/kcl.mod)))
-GO_IMAGES     := $(patsubst %/,%,$(dir $(wildcard images/*/go.mod)))
+# What we ship in Go besides the functions: images and Traefik plugins.
+GO_IMAGES     := $(patsubst %/,%,$(dir $(wildcard images/*/go.mod plugins/*/go.mod)))
 GO_MODULES    := $(GO_FUNCTIONS) $(GO_IMAGES) $(patsubst %/,%,$(dir $(wildcard tests/go.mod)))
 DEFINITIONS   := $(wildcard apis/*/definition.yaml)
 # Python functions: one virtualenv for all of them, with each function's dependencies and the tools (pytest, coverage, ruff, pip-audit).
@@ -32,7 +33,7 @@ PY_TOOLS := pytest coverage ruff pip-audit
 VERSION ?=
 SEMVER  := ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$
 
-.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-setup e2e e2e-clean changelog release-notes release reference reference-check docs-deps docs-build docs-serve
+.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-setup e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
 
 help: ## list the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  %-15s %s\n", $$1, $$2 }'
@@ -58,7 +59,7 @@ venv: ## the Python functions' virtualenv in $(VENV): their dependencies (the bi
 			print("\n".join(os.path.normpath(os.path.join(d, x.split("file:", 1)[1])) if "@ file:" in x else x for x in deps))' $$d \
 			> $(VENV)/$$(basename $$d).txt && $(VENV)/bin/pip install -q -r $(VENV)/$$(basename $$d).txt || exit 1; done
 
-test: ## unit tests of every function and image: go test, pytest (tests/ in each Python function), kcl test (*_test.k)
+test: ## unit tests of every function, image and plugin: go test, pytest (tests/ in each Python function), kcl test (*_test.k)
 	@for d in $(GO_FUNCTIONS) $(GO_IMAGES); do (cd $$d && go test ./...) || exit 1; done
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do echo "$$d"; \
 		(cd $$d && PYTHONPATH=. $(CURDIR)/$(VENV)/bin/python -m pytest -q -p no:cacheprovider tests) || exit 1; done; fi
@@ -155,6 +156,12 @@ reference: ## fill the reference pages' example, field and status tables from ap
 
 reference-check: ## fail on an XRD field without a description, or a reference page out of date (the pre-commit hook and CI)
 	python3 $(DOCS_DIR)/scripts/reference.py --check
+
+traefik-values: ## write deploy/traefik/callercheck.yaml, the Helm values that load plugins/callercheck into Traefik
+	python3 hack/traefik-values.py
+
+traefik-values-check: ## fail if those values are not what the plugin's source gives (CI)
+	python3 hack/traefik-values.py --check
 
 docs-deps: ## install the docs site's gems (once)
 	cd $(DOCS_DIR) && bundle install

@@ -1,16 +1,6 @@
-# Traefik on gpu, which exports services: behind a LoadBalancer, with the caller check's plugin (its files are added with --set-file).
-providers:
-  kubernetesGateway:
-    enabled: true
+# Traefik on gpu, on top of deploy/traefik/callercheck.yaml: behind a LoadBalancer.
 gateway:
   enabled: false
 service:
   spec:
     type: LoadBalancer
-experimental:
-  abortOnPluginFailure: true
-  localPlugins:
-    callercheck:
-      moduleName: github.com/wxops-idp/MilkyDNS/callercheck
-      mountPath: /plugins-local/src/github.com/wxops-idp/MilkyDNS/callercheck
-      type: inlinePlugin

@@ -2,7 +2,7 @@
 
 **Question:** can Traefik let in only the clusters a service allows, and refuse every other member of the same fleet?
 
-**Answer:** yes, with a small Traefik plugin. This is RFC-001 phase 0; the decision and its alternatives are in
+**Answer:** yes, with a small Traefik plugin. In the docs: [How it works, and the proof](../../docs/docs/how-it-works.md). This is RFC-001 phase 0; the decision and its alternatives are in
 [ADR-004](../../development-docs/adr/004-caller-check.md).
 
 ## Run it
@@ -10,7 +10,7 @@
 Needs Docker, kind, helm, kubectl, openssl and Go. It takes about a minute, on a temporary kind cluster with its own kubeconfig.
 
 ```bash
-(cd plugin && go test ./...)   # the rules alone, no cluster
+(cd ../../plugins/callercheck && go test ./...)   # the rules alone, no cluster
 ./run.sh                       # everything, through a real Traefik
 KEEP=1 ./run.sh                # the same, and keeps the cluster to explore
 ```
@@ -59,7 +59,7 @@ The unit tests add what is hard to stage in a cluster: a certificate with two na
 
 ## Results
 
-2026-12-25, Traefik v3.8.3, Kubernetes v1.36.4, one node: all checks pass on Traefik's default plugin interpreter. They also passed on
+2026-12-27, Traefik v3.8.3, Kubernetes v1.36.4, one node: all 23 checks pass on Traefik's default plugin interpreter. They also passed on
 Yaegi v2, before the automation CA was added.
 
 Measured once by hand, not part of `run.sh`:
@@ -74,11 +74,12 @@ Measured once by hand, not part of `run.sh`:
 
 | File | What it is |
 |---|---|
-| `plugin/callercheck.go` | the plugin: read the certificate's name, look it up in the list |
-| `plugin/callercheck_test.go` | the rules, one test name each |
-| `plugin/.traefik.yml` | the manifest Traefik needs to load it |
+| `../../plugins/callercheck/callercheck.go` | the plugin: read the certificate's name, look it up in the list |
+| `../../plugins/callercheck/callercheck_test.go` | the rules, one test name each |
+| `../../plugins/callercheck/.traefik.yml` | the manifest Traefik needs to load it |
 | `certs.sh` | the fleet CA, a stranger's CA, and one certificate per caller |
-| `values.yaml` | Traefik's install configuration, the plugin included |
+| `../../deploy/traefik/callercheck.yaml` | the plugin as Helm values: `make traefik-values` after a change |
+| `values.yaml` | the rest of Traefik's install configuration |
 | `manifests.yaml`, `ingress.yaml` | the services, through Gateway API and through `Ingress` |
 | `test.sh` | the scenarios above |
 | `run.sh` | puts it all together |

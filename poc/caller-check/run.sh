@@ -12,9 +12,7 @@ kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/re
 kubectl create ns traefik; kubectl create ns demo
 kubectl -n traefik create secret tls gateway-tls --cert="$W/certs/gateway.crt" --key="$W/certs/gateway.key"
 kubectl -n traefik create configmap fleet-ca --from-file=ca.crt="$W/certs/fleet.crt"
-P='experimental.localPlugins.callercheck.source'
-helm install traefik traefik --repo https://traefik.github.io/charts --version 43.4.0 -n traefik -f values.yaml --wait --timeout 3m \
-  --set-file "$P.go\.mod=plugin/go.mod" --set-file "$P.\.traefik\.yml=plugin/.traefik.yml" --set-file "$P.callercheck\.go=plugin/callercheck.go" >/dev/null
+helm install traefik traefik --repo https://traefik.github.io/charts --version 43.4.0 -n traefik -f ../../deploy/traefik/callercheck.yaml -f values.yaml --wait --timeout 3m >/dev/null
 kubectl -n demo create secret tls gateway-tls --cert="$W/certs/gateway.crt" --key="$W/certs/gateway.key"
 kubectl -n demo create secret generic fleet-ca --from-file=ca.crt="$W/certs/fleet.crt"
 kubectl apply -f manifests.yaml -f ingress.yaml >/dev/null
