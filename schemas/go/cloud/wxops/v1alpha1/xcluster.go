@@ -189,8 +189,14 @@ type XClusterStatusCertificate struct {
 	// Expires When it stops working. From then on this cluster is cut off, both ways.
 	Expires *time.Time `json:"expires,omitempty"`
 
-	// ExpiresSoon Renew it now: a third of its life is left, or 30 days if that is less.
+	// ExpiresSoon Renew it now: a quarter of its life is left, or 30 days if that is less. Automation should have renewed it before.
 	ExpiresSoon *bool `json:"expiresSoon,omitempty"`
+
+	// FleetCA The fingerprint of the fleet CA that it leads to.
+	FleetCA *string `json:"fleetCA,omitempty"`
+
+	// SignedBy The CA that signed it: the fleet CA if it was signed by hand, OpenBao's if this cluster has moved to managed certificates.
+	SignedBy *string `json:"signedBy,omitempty"`
 }
 
 // XClusterStatusConditionsItem defines model for .
@@ -201,6 +207,18 @@ type XClusterStatusConditionsItem struct {
 	Reason             *string    `json:"reason,omitempty"`
 	Status             *string    `json:"status,omitempty"`
 	Type               *string    `json:"type,omitempty"`
+}
+
+// XClusterStatusFleetCAsItem defines model for .
+type XClusterStatusFleetCAsItem struct {
+	// Expires When it stops working, and every certificate it signed with it.
+	Expires *time.Time `json:"expires,omitempty"`
+
+	// Fingerprint The start of its SHA-256 fingerprint, as openssl shows it.
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// Name Its name.
+	Name *string `json:"name,omitempty"`
 }
 
 // XClusterStatusMembersItem defines model for .
@@ -240,6 +258,9 @@ type XClusterStatus struct {
 
 	// DNSAddress Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once.
 	DNSAddress *string `json:"dnsAddress,omitempty"`
+
+	// FleetCAs The fleet CAs this cluster trusts, from the ConfigMap milkydns-fleet-ca: one, or two while the fleet CA is being changed.
+	FleetCAs *[]XClusterStatusFleetCAsItem `json:"fleetCAs,omitempty"`
 
 	// HealthCheckTimeout How long to wait for a peer's gateway, from the list.
 	HealthCheckTimeout *string `json:"healthCheckTimeout,omitempty"`

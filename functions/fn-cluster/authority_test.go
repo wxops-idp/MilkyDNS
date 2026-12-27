@@ -33,8 +33,20 @@ type authority struct {
 
 func newAuthority(t *testing.T) authority {
 	t.Helper()
+	return newAuthorityFor(t, 24*365*time.Hour)
+}
+
+// newAuthorityFor makes one with a life counted from an hour ago.
+func newAuthorityFor(t *testing.T, life time.Duration) authority {
+	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "fleet"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * 365 * time.Hour),
+	return authorityWith(t, key, life)
+}
+
+// authorityWith makes one with a given key: a renewal, if another authority has it too.
+func authorityWith(t *testing.T, key *ecdsa.PrivateKey, life time.Duration) authority {
+	t.Helper()
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "fleet"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(-time.Hour).Add(life),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
 	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
 	if err != nil {

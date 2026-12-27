@@ -19,6 +19,7 @@ spec:
         - {name: Revision, type: string, jsonPath: .status.revision}
         - {name: Routes, type: string, jsonPath: ".status.conditions[?(@.type=='RoutesReady')].status"}
         - {name: DNS, type: string, jsonPath: .status.dnsAddress}
+        - {name: Certificate, type: string, jsonPath: ".status.conditions[?(@.type=='CertificateHealthy')].status"}
         - {name: Expires, type: string, jsonPath: .status.certificate.expires}
       schema:
         openAPIV3Schema:
@@ -150,4 +151,26 @@ spec:
                       description: When it stops working. From then on this cluster is cut off, both ways.
                     expiresSoon:
                       type: boolean
-                      description: "Renew it now: a third of its life is left, or 30 days if that is less."
+                      description: "Renew it now: a quarter of its life is left, or 30 days if that is less. Automation should have renewed it before."
+                    signedBy:
+                      type: string
+                      description: "The CA that signed it: the fleet CA if it was signed by hand, OpenBao's if this cluster has moved to managed certificates."
+                    fleetCA:
+                      type: string
+                      description: The fingerprint of the fleet CA that it leads to.
+                fleetCAs:
+                  type: array
+                  description: "The fleet CAs this cluster trusts, from the ConfigMap milkydns-fleet-ca: one, or two while the fleet CA is being changed."
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        description: Its name.
+                      fingerprint:
+                        type: string
+                        description: The start of its SHA-256 fingerprint, as openssl shows it.
+                      expires:
+                        type: string
+                        format: date-time
+                        description: When it stops working, and every certificate it signed with it.

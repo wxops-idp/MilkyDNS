@@ -81,7 +81,8 @@ The plugin reads the name from the certificate that Traefik verified, never from
 
 ## When does it expire?
 
-You decide when you sign it. `kubectl get xcluster` shows the date, and `expiresSoon` turns true when a third of its life is left, or 30 days if that is less:
+You decide when you sign it. `kubectl get xcluster` shows the date, and `CERTIFICATE` turns `False` when a quarter of its life is left, or 30 days if that is less. That is a warning:
+everything still works. Automation renews before it, when a third is left.
 
 ```bash
 kubectl get xcluster -o jsonpath='{range .items[*]}{.metadata.name} {.status.certificate}{"\n"}{end}'
@@ -127,8 +128,8 @@ by the fleet CA. The certificate signed by hand is then the way to join, and the
 
 | What happened | What you see | What to do |
 |---------------|--------------|------------|
-| It expires soon | `expiresSoon: true` | renew it |
-| **It has expired** | `Joined=False`, `BadCertificate`, `expired on …`. The cluster is cut off, both ways | renew it: everything works again, and nothing else is needed |
+| It expires soon | `CertificateHealthy=False`, `ExpiresSoon` | renew it |
+| **It has expired** | `CertificateHealthy=False`, `Expired`, and `Joined=False`. The cluster is cut off, both ways; connections that are open already go on for a while | renew it: everything works again, and nothing else is needed |
 | The wrong one was stored | `BadCertificate`, `… not for cluster a` | store the right one |
 | The automation stopped | the date does not move | sign one by hand with the fleet CA, and replace the Secret |
 | **The key of one cluster was stolen** | nothing: it looks like the real cluster | see [below](#a-clusters-key-was-stolen) |

@@ -44,6 +44,10 @@ They are apart because an issuer may write its own CA beside a certificate. Trus
 **OpenBao runs on the hub and is shared through MilkyDNS,** with an `XServiceExport`. cert-manager in each cluster logs in with a ServiceAccount token of 10 minutes, which
 OpenBao checks with that cluster's public key: no password is stored, and the hub never calls a cluster. One login and one role per cluster sign only its names.
 
+**cert-manager, not External Secrets, for this certificate.** Both can log in to OpenBao without a stored password. But cert-manager sends a signing request and keeps the
+key, while External Secrets would let OpenBao make the key and send it. It also renews by the expiry date, not by a fixed interval. The `Issuer` lives in `milkydns-system`: a
+`ClusterIssuer` could be used from every namespace to become this cluster. External Secrets is for what applications need, and shares the same OpenBao.
+
 **Where the fleet CA's key lives** is the user's choice. Recommended: offline, and only OpenBao's CA is online. cert-manager on the hub can hold it instead, and renew it: then
 whoever takes over the hub can sign for any cluster.
 

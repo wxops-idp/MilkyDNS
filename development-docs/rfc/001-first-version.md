@@ -104,8 +104,8 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 - [x] Leaving — a removed cluster is refused before its certificate expires (phase 2).
 - [x] 3.1 The path — cert-manager in `gpu` gets its certificate from OpenBao on the hub, through MilkyDNS; OpenBao refuses every other name and login.
-- [ ] 3.2 The status — says early when somebody has to act, and never during a healthy renewal.
-- [ ] 3.3 By hand — joined with `openssl` only; renewed with no failed call; expired and back; a stolen key refused under a new name.
+- [x] 3.2 The status — says early when somebody has to act, and never during a healthy renewal.
+- [x] 3.3 By hand — joined with `openssl` only; renewed with no failed call; expired and back; a stolen key refused under a new name.
 - [ ] 3.4 Moving — one cluster at a time, to OpenBao and back, with no failed call; joining and leaving when managed.
 - [ ] 3.5 Broken automation — OpenBao cut off, or restarted with nothing left: a certificate signed by hand takes over, and the automation takes it back.
 - [ ] 3.6 The fleet CA — renewed with the same key, and replaced with a new one; each step has a check before the next.
@@ -118,7 +118,8 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [ ] Three demos, each a guide:
   - a web server in one cluster, called from another;
   - central monitoring: a collector in a spoke pushes metrics to the hub;
-  - secrets: External Secrets in a spoke reads from OpenBao on the hub, which exports it like any other service.
+  - secrets: External Secrets in a spoke reads from OpenBao on the hub, which exports it like any other service; a `ClusterExternalSecret` brings one secret to several
+    namespaces. It uses the OpenBao of phase 3, with a login and a role of its own.
 - [ ] A getting-started guide: two clusters connected by following it, nothing else.
 
 Each kind ships with its example, end-to-end test and reference page, as [AGENTS.md](../../AGENTS.md) asks.
