@@ -228,6 +228,10 @@ func reconnect(t *testing.T) {
 	}
 	for _, c := range []string{"a", "gpu"} {
 		at(c)(t, "-n", "traefik", "rollout", "status", "deploy/traefik", "--timeout=90s")
+		// The old pod goes on for some seconds, with its open connections, and may still answer.
+		eventually(t, time.Minute, "1", func() string {
+			return fmt.Sprint(len(strings.Fields(at(c)(t, "-n", "traefik", "get", "pods", "-l", "app.kubernetes.io/name=traefik", "-o", "name"))))
+		})
 	}
 }
 
