@@ -25,6 +25,7 @@ const automation = "../hack/e2e/automation/"
 // managed is a fleet started by hand, with calls both ways, in which gpu can reach OpenBao through MilkyDNS.
 func managed(t *testing.T) {
 	t.Helper()
+	needsTwoClusters(t)
 	if exec.Command("kubectl", "get", "namespace", "openbao").Run() != nil {
 		t.Skip("make e2e-automation first")
 	}

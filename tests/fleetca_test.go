@@ -138,6 +138,7 @@ func TestCertManagerGivesARenewedCAANewKeyUnlessToldOtherwise(t *testing.T) {
 }
 
 func TestTheFleetCAIsReplacedInThreeSteps(t *testing.T) {
+	needsTwoClusters(t)
 	for _, routes := range []string{"GatewayAPI", "IngressRoute"} { // a's: with IngressRoute it trusts a copy that MilkyDNS makes
 		t.Run(routes, func(t *testing.T) {
 			managed(t)

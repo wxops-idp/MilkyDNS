@@ -40,6 +40,11 @@ New here? Read these first, a few minutes each:
 
 ```bash
 VERSION=vX.Y.Z   # from the releases
+
+# Crossplane needs permission for what MilkyDNS creates, and the namespace it works in. The role is added to Crossplane's own; it is never `cluster-admin`
+DEPLOY=https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy
+kubectl apply -f $DEPLOY/namespace.yaml -f $DEPLOY/crossplane.yaml
+
 kubectl apply -f - <<EOF
 apiVersion: pkg.crossplane.io/v1
 kind: Configuration
@@ -51,18 +56,13 @@ EOF
 kubectl wait configuration/milkydns --for=condition=Healthy --timeout=10m
 ```
 
-Crossplane needs permission for what MilkyDNS creates, and the namespace it works in. The role is added to Crossplane's own; it is never `cluster-admin`:
-
-```bash
-REPO=https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION
-kubectl apply -f $REPO/deploy/namespace.yaml -f $REPO/deploy/crossplane.yaml
-```
-
 ## Check it
 
 ```bash
-kubectl get configuration milkydns   # INSTALLED True, HEALTHY True
-kubectl get xrd                       # one per kind, all ESTABLISHED
+kubectl api-resources --api-group=wxops.cloud # show full of `wxops.cloud` api installed in your cluster
+kubectl get configuration milkydns            # INSTALLED True, HEALTHY True
+kubectl get xrd                               # one per kind, all ESTABLISHED
+kubectl get functions | grep -e "milkydns"    # MilkyDNS's functions, all HEALTHY
 ```
 
 ## From source

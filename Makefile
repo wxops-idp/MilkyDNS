@@ -33,7 +33,7 @@ PY_TOOLS := pytest coverage ruff pip-audit
 VERSION ?=
 SEMVER  := ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$
 
-.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-setup e2e-automation e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
+.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-basic-setup e2e-basic e2e-setup e2e-automation e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
 
 help: ## list the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  %-15s %s\n", $$1, $$2 }'
@@ -108,6 +108,12 @@ crd-check: ## validate each API's CRD (CEL cost included) against the current cl
 		echo "$$d: valid"; done
 	@[ -n "$(DEFINITIONS)" ] || echo "no APIs yet"
 
+e2e-basic-setup: ## after `make run`: Traefik, a load balancer and a certificate, on this one cluster (what GitHub runs)
+	hack/e2e/setup.sh basic
+
+e2e-basic: ## the end-to-end tests that one cluster is enough for, after `make e2e-basic-setup`
+	cd tests && go test -count=1 -tags e2e -timeout 25m ./...
+
 e2e-setup: ## after `make run`: a second control plane, gpu, and on both Traefik, a load balancer and a certificate (kind, helm, openssl)
 	hack/e2e/setup.sh
 
@@ -120,7 +126,7 @@ e2e-clean: ## remove the peer cluster, the load balancers and the test certifica
 	hack/e2e/load-balancer.sh stop
 	rm -rf _output/e2e
 
-e2e: ## end-to-end tests against the running local control plane, after `make e2e-setup`
+e2e: ## every end-to-end test, on two clusters, after `make e2e-setup` and `make e2e-automation`: for your own machine, about 40 minutes
 	cd tests && go test -count=1 -tags e2e -timeout 75m ./...
 
 changelog: ## CHANGELOG.md from the git history (git-cliff, cliff.toml); with VERSION=vX.Y.Z, unreleased commits go under that version

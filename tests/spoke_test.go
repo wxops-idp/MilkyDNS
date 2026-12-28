@@ -9,6 +9,7 @@ import (
 )
 
 func TestASeparateClusterJoinsAndBothReachEachOther(t *testing.T) {
+	needsTwoClusters(t)
 	inFleet(t, "GatewayAPI")
 	eventually(t, time.Minute, "True Listed", func() string { return peerReason(t, "Joined") })
 	eventually(t, time.Minute, field(t, "xfleet/wxops", ".status.revision")(), func() string {

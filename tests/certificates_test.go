@@ -165,6 +165,7 @@ func serialOf(t *testing.T, crt []byte) string {
 // bothWays makes a and gpu members that share a service each, with a pod in each that calls the other by name.
 func bothWays(t *testing.T, routes string) {
 	t.Helper()
+	needsTwoClusters(t)
 	inFleet(t, routes)
 	if routes == "GatewayAPI" { // only then can a share
 		apply(t, shop)
@@ -235,7 +236,21 @@ func reconnect(t *testing.T) {
 	}
 }
 
+func TestWarnsBeforeItsCertificateExpiresAndSaysWhenItHas(t *testing.T) {
+	t.Cleanup(func() { certificate(t, "a") })
+	inFleet(t, "GatewayAPI")
+	eventually(t, time.Minute, "True Healthy", about(t, "a", "CertificateHealthy"))
+	now := time.Now()
+	store(t, "a", fleetCA(t).sign(t, "a", now.Add(-10*time.Hour), now.Add(2*time.Hour)))
+	eventually(t, time.Minute, "False ExpiresSoon", about(t, "a", "CertificateHealthy"))
+	eventually(t, time.Minute, "True Listed", about(t, "a", "Joined")) // a warning, not a failure
+	store(t, "a", fleetCA(t).sign(t, "a", now.Add(-10*time.Hour), now.Add(-time.Minute)))
+	eventually(t, time.Minute, "False Expired", about(t, "a", "CertificateHealthy"))
+	eventually(t, time.Minute, "False BadCertificate", about(t, "a", "Joined"))
+}
+
 func TestTwoClustersJoinByFollowingTheGuide(t *testing.T) {
+	needsTwoClusters(t)
 	guide, err := os.ReadFile("../docs/docs/guides/join-a-cluster.md")
 	if err != nil {
 		t.Fatal(err)
@@ -280,6 +295,7 @@ func TestTwoClustersJoinByFollowingTheGuide(t *testing.T) {
 }
 
 func TestRenewingByHandFailsNoCall(t *testing.T) {
+	needsTwoClusters(t)
 	restore(t)
 	bothWays(t, "GatewayAPI")
 	failed, all := failedCalls(t, "GatewayAPI", func() {
@@ -297,6 +313,7 @@ func TestRenewingByHandFailsNoCall(t *testing.T) {
 }
 
 func TestAnExpiredCertificateCutsOffUntilANewOneIsStored(t *testing.T) {
+	needsTwoClusters(t)
 	restore(t)
 	bothWays(t, "GatewayAPI")
 	calls := func(want string) {

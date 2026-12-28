@@ -1,5 +1,12 @@
 # The end-to-end set-up
 
+| | One cluster | Two clusters |
+|---|---|---|
+| Set up | `make run`, `make e2e-basic-setup` | `make run`, `make e2e-setup`, `make e2e-automation` |
+| Test | `make e2e-basic` | `make e2e`, about 40 minutes |
+| Shows | that each kind does its job. `gpu` is only on the list, and the tests call with its certificate | that pods really call each other, also while the hub, a certificate or the fleet CA changes |
+| Where | GitHub, for every pull request | your own machine, and always before a release |
+
 `make run`, then `make e2e-setup`:
 
 | Cluster | Is | Has |

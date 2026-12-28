@@ -140,7 +140,8 @@ test and reference page.
 | 1.7 | A clear message on conflict, and the guide | Traefik's rule for several `Gateway`s on one port |
 
 **The test set-up.** The control plane of `make run` is the hub and cluster `a` at once. The spoke `gpu` is a second control plane, with MilkyDNS and an `XCluster`
-of its own. What it exports is in `hack/e2e/exports.yaml`.
+of its own. What it exports is in `hack/e2e/exports.yaml`. GitHub runs a smaller
+set on one cluster, which shows that each kind does its job; two clusters are for a developer's machine, and for every release ([hack/e2e](../../hack/e2e/README.md)).
 
 **The biggest risk is 1.3.** If a function cannot make that call reliably, clusters need another way to pull: `provider-kubernetes`, or a controller. Both
 change ADR-006, so nothing is built on top of 1.3 before it is proven.

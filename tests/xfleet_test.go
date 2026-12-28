@@ -22,7 +22,7 @@ spec:
   clusters:
     - name: a
     - name: gpu
-      gateway: {address: ` + read(t, "gpu.address") + `}` + strings.Join(more, "") + `
+      gateway: {address: ` + gpuAddress(t) + `}` + strings.Join(more, "") + `
   routes: ` + routes + `
   gatewayServiceRef: {namespace: traefik, name: traefik}
 `
@@ -56,7 +56,7 @@ func TestTheHubServesTheListToMembersOnly(t *testing.T) {
 				}
 				return body
 			})
-			if len(list.Clusters) != 2 || list.Clusters[1].Address != read(t, "gpu.address") || list.Revision != field(t, "xfleet/wxops", ".status.revision")() {
+			if len(list.Clusters) != 2 || list.Clusters[1].Address != gpuAddress(t) || list.Revision != field(t, "xfleet/wxops", ".status.revision")() {
 				t.Errorf("list = %+v", list)
 			}
 			for certificate, who := range map[string]string{"": "a caller without a certificate", "stranger-a": "a certificate of another CA"} {
