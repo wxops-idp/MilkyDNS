@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -19,6 +20,22 @@ import (
 
 // setup is where `make e2e-setup` leaves the certificates, the peer's kubeconfig and both addresses.
 const setup = "../_output/e2e"
+
+// TestMain points every kubectl at the hub of the set-up: never at the current context, which may be a real cluster.
+func TestMain(m *testing.M) {
+	hub, err := filepath.Abs(filepath.Join(setup, "hub.kubeconfig"))
+	if err == nil {
+		_, err = os.Stat(hub)
+	}
+	if err == nil {
+		err = os.Setenv("KUBECONFIG", hub)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "no test clusters: make e2e-basic-setup, or make e2e-setup, first:", err)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
 
 // two says whether `make e2e-setup` made the second cluster, gpu. With `make e2e-basic-setup` there is only the hub, which is also cluster a: gpu is on the
 // list then, but nobody is there, and a test calls with gpu's certificate itself.
@@ -43,7 +60,7 @@ func gpuAddress(t *testing.T) string {
 	return read(t, "hub.address")
 }
 
-// kubectl runs kubectl against the current context and fails the test on an error.
+// kubectl runs kubectl against the hub and fails the test on an error.
 func kubectl(t *testing.T, args ...string) string {
 	t.Helper()
 	out, err := exec.Command("kubectl", args...).CombinedOutput()
