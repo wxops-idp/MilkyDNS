@@ -109,6 +109,16 @@ func eventually(t *testing.T, within time.Duration, want string, ask func() stri
 	t.Fatalf("after %s: got %q, want %q", within, got, want)
 }
 
+// notServed asks like ask does, and says "not served" for every answer but 200.
+func notServed(ask func() string) func() string {
+	return func() string {
+		if got := ask(); strings.HasPrefix(got, "200") {
+			return got
+		}
+		return "not served"
+	}
+}
+
 // joinPeer makes gpu a member, from its own cluster. It stays one: when a test's fleet is gone, it works on with the last list, as it should.
 func joinPeer(t *testing.T) {
 	t.Helper()
