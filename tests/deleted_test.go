@@ -3,7 +3,6 @@
 package tests
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -18,9 +17,7 @@ func TestWithoutItsXClusterNothingIsSharedAndItComesBackWithIt(t *testing.T) {
 
 	kubectl(t, "delete", "xcluster", "a", "--cascade=foreground", "--timeout=90s")
 	eventually(t, time.Minute, "False NoCluster", exported(t, "Accepted"))
-	if got := member(t, "gpu")(); strings.HasPrefix(got, "200") {
-		t.Errorf("still shared: %s", got)
-	}
+	eventually(t, 10*time.Second, "404 Not Found", member(t, "gpu")) // Traefik loads a change within about 2 seconds
 	t.Logf("a member gets: %s; a pod's call out: %s", member(t, "gpu")(), code(t, "whoami.demo.bank"))
 	if got := code(t, "whoami.demo.bank"); got != "000" {
 		t.Errorf("a fleet name still resolves, and gets %s", got)
