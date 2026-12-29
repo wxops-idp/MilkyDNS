@@ -25,20 +25,42 @@ A fleet starts with certificates signed by hand. This guide lets cert-manager an
 We recommend it as soon as a fleet has more than a few clusters. It is never required, and both kinds work side by side: **the fleet CA does not change, so no other cluster
 notices who has moved.**
 
+What it looks like once `gpu` has moved. New is what is green:
+
 ```mermaid
-flowchart LR
+flowchart TB
+    subgraph O["Offline, with the administrator"]
+        CA["Fleet CA"]
+    end
+    subgraph H["The hub (a)"]
+        SA["Certificate of a"] -->|"used by"| TA["Traefik, with the caller check"]
+        TA -->|"4. gpu is allowed"| B["OpenBao, with a CA of its own"]
+    end
     subgraph G["Cluster gpu"]
-        CM["cert-manager"] -->|"4. writes"| S["Secret milkydns-cluster-tls"]
-        CM -->|"1. a signing request"| TG["Traefik"]
+        CG["cert-manager"] -->|"2. asks for a certificate"| TG["Traefik"]
+        CG -->|"6. stores"| SG["Certificate of gpu"]
+        SG -->|"7. used by"| TG
     end
-    subgraph H["Hub"]
-        TA["Traefik, caller check"] --> B["OpenBao, with a CA under the fleet CA"]
-    end
-    TG ==>|"2. mutual TLS, through MilkyDNS"| TA
-    B -->|"3. a certificate for gpu only"| CM
+    CA -->|"signed by hand, as before"| SA
+    CA -->|"1. signs once"| B
+    TG ==>|"3. mutual TLS"| TA
+    B -.->|"5. signs, for the names of gpu only"| CG
+    classDef new fill:#d5f0dc,stroke:#2e7d4f,color:#12351f
+    class B,CG new
 ```
 
-The private key never leaves the cluster, and no password is stored in it.
+| In the picture | What happens | You set it up in |
+|----------------|--------------|------------------|
+| **Once** | | |
+| 1. signs once | the fleet CA signs OpenBao's CA. Its key is then offline again | [step 1](#step-1-give-openbao-a-ca-once) |
+| **At every renewal,** by itself | | |
+| 2. asks for a certificate | cert-manager sends a signing request, with a login that lasts 10 minutes. The private key never leaves `gpu`, and no password is stored in it | [step 4](#step-4-look-first) |
+| 3. mutual TLS | the request goes to the hub like any other call, with the certificate `gpu` has now | it is there already |
+| 4. gpu is allowed | only clusters that you name reach OpenBao | [step 3](#step-3-share-openbao-with-the-clusters-that-move) |
+| 5. signs | OpenBao checks the login, and signs for the names of `gpu` only. The answer comes back the way the request went | [step 2](#step-2-let-one-cluster-sign-in-for-its-own-names-only) |
+| 6. stores, 7. used by | the new certificate replaces the old one in the same Secret, and Traefik uses it within seconds | [step 5](#step-5-move) |
+
+Cluster `a` trusts the new certificate without any change: the fleet CA signed OpenBao's CA, and that signed the certificate of `gpu`.
 
 ## Before you begin
 

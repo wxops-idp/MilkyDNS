@@ -77,7 +77,7 @@ sequenceDiagram
 | 2. Is the caller in the fleet? | Traefik in the called cluster | no connection |
 | 3. May it call this service? | MilkyDNS's plugin in that Traefik | 403 |
 
-The plugin reads the name from the certificate that Traefik verified, never from a header, which anybody can write.
+[The plugin](caller-check.md) reads the name from the certificate that Traefik verified, never from a header, which anybody can write.
 
 ## When does it expire?
 

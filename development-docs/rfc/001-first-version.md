@@ -121,6 +121,7 @@ The riskiest questions come first in each phase. A phase that misses its proof s
   - secrets: External Secrets in a spoke reads from OpenBao on the hub, which exports it like any other service; a `ClusterExternalSecret` brings one secret to several
     namespaces. It uses the OpenBao of phase 3, with a login and a role of its own.
 - [ ] A getting-started guide: two clusters connected by following it, nothing else.
+- [ ] The home page shows a demo and the architecture as one picture, between what you get and where to start.
 
 Each kind ships with its example, end-to-end test and reference page, as [AGENTS.md](../../AGENTS.md) asks.
 

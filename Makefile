@@ -33,10 +33,13 @@ PY_TOOLS := pytest coverage ruff pip-audit
 VERSION ?=
 SEMVER  := ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$
 
-.PHONY: help build run stop venv test lint vuln coverage package-refs crd-check e2e-basic-setup e2e-basic e2e-setup e2e-automation e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
+.PHONY: help demo build run stop venv test lint vuln coverage package-refs crd-check e2e-basic-setup e2e-basic e2e-setup e2e-automation e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
 
 help: ## list the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{ printf "  %-15s %s\n", $$1, $$2 }'
+
+demo: ## start here: two local clusters, and a service shared between them, in about 5 minutes. `make e2e-clean stop` removes them
+	hack/demo.sh
 
 build: ## build the functions and the Configuration package into _output/, regenerating schemas/
 	crossplane project build

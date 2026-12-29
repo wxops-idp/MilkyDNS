@@ -1,7 +1,7 @@
 ---
 title: How it works, and the proof
 parent: Getting started
-nav_order: 5
+nav_order: 7
 description: "The questions a platform team and an application team ask before they trust MilkyDNS, and what we saw when we tried."
 ---
 
@@ -19,25 +19,24 @@ was asked, how it works, and what we saw.
 
 ```mermaid
 flowchart LR
-    subgraph P["Platform team, once per cluster"]
-        XF["XFleet: who belongs"]
-        XC["XCluster: this cluster"]
-        T["Certificate, Traefik, DNS"]
+    subgraph P["Platform team"]
+        XF["Once: XFleet, XCluster,<br/>certificate, Traefik, DNS"]
+        XE["Per service: XServiceExport"]
     end
-    subgraph A["Application team, per service"]
-        XE["XServiceExport: who may call"]
+    subgraph A["Application team"]
+        S["Its Service"]
         N["Callers: a name, over HTTP"]
     end
-    P -->|"makes possible"| A
+    A -->|"asks: this port, these clusters"| XE
 ```
 
 | | Platform team | Application team |
 |---|---------------|------------------|
-| Decides | which clusters belong to the fleet | which of them may call its service |
-| Writes | an `XFleet`, and an `XCluster` in each cluster | an `XServiceExport` in its own namespace |
-| Never has to | know every service, or approve each one | touch a certificate, a gateway or DNS |
+| Decides | which clusters belong to the fleet, and what is shared | which clusters it asks for |
+| Writes | an `XFleet`, an `XCluster` in each cluster, and an `XServiceExport` per shared service | its Service, as always |
+| Never has to | change the application | touch a certificate, a gateway or DNS |
 
-Neither can go around the other: a team cannot let in a cluster that is not in the fleet, and the fleet cannot let anybody into a service.
+A team cannot share anything by itself: only `wxops:platform-admin` and `cluster-admin` may. And the hub cannot let anybody into a service of another cluster.
 
 ## One call, step by step
 
@@ -77,7 +76,7 @@ flowchart LR
 |----------|-------------|-------------|
 | What if the hub is down? | switched its server off, then restarted Traefik and Crossplane | calls between clusters go on |
 | Can a member go through one cluster into another? | tried to reach a third cluster through a second one, with a member's certificate | 404: a gateway passes nobody on |
-| What if a cluster leaves? | took it off the `XFleet`, and left it in a team's list | refused within a minute or two |
+| What if a cluster leaves? | took it off the `XFleet`, and left it in an export's list | refused within a minute or two |
 | What if the caller check is missing? | ran Traefik without the plugin | nothing is shared, and the export says why |
 | Can a team go around it? | tried as a user with every right on routes | a route on the fleet's gateway is refused; the user's other routes are not touched |
 | Does it disturb our public sites? | ran a public `Ingress` on the same Traefik | it answers as before, and asks nobody for a certificate |

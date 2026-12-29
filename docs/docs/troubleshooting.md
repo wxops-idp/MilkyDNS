@@ -1,22 +1,79 @@
 ---
 title: Troubleshooting
-description: "Replace: common problems with the project, their causes and fixes."
+description: "From what you see, such as a 403 or a name that does not resolve, to the cause and the fix."
 nav_order: 5
 ---
 
 # Troubleshooting
 {: .no_toc }
 
-Each problem as symptom, cause and fix.
+Start from what you see. Most causes are also in the status, in words.
 {: .fs-5 .fw-300 }
 
 1. TOC
 {:toc}
 
-## Example: the service does not start
+## Look here first
 
-**Cause:** replace with the cause.
+```bash
+kubectl get xcluster                # in both clusters: JOINED, HUB, ROUTES and CERTIFICATE should be True
+kubectl get xserviceexport -A       # where the service runs
+kubectl describe xcluster <name>    # the message of each condition says what to do
+```
 
-**Fix:** replace with the fix, including the command to run.
+Every reason is explained in the reference: [`XCluster`](reference/xcluster.md), [`XServiceExport`](reference/xserviceexport.md).
 
-Still stuck? [Open an issue]({{ site.repo_url }}/issues/new/choose).
+## A call fails
+
+| You see | Cause | Fix |
+|---------|-------|-----|
+| `Could not resolve host` | the cluster's DNS does not forward the zone, or forwards it to an old address | [The name does not resolve](#the-name-does-not-resolve) |
+| `403`, `this cluster may not call this service` | the calling cluster is not in `allowedClusters`, or no longer in the `XFleet` | add it where it is missing |
+| `404` | the name is wrong, the service is not shared, or that cluster is not in the fleet | compare it with `HOST` in `kubectl get xserviceexport -A` |
+| `429` | the service's own rate limit | the `Middleware` in its `extensionRefs` |
+| `500` | the other gateway did not prove its name | `status.peers` of the `XCluster` says `its certificate is wrong`: see [Certificates](certificates.md#what-to-do-when) |
+| `502`, `504` | the other cluster cannot be reached on port 443, or the service has no ready pod | `status.peers`, then `AVAILABLE` of the export |
+
+`status.peers` shows how this cluster sees each of the others:
+
+```bash
+kubectl get xcluster <name> -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
+```
+
+## The name does not resolve
+
+Compare the address in the cluster's DNS with the one MilkyDNS has now:
+
+```bash
+kubectl get xcluster <name> -o jsonpath='{.status.dnsAddress}{"\n"}'
+kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'   # on k3s and AKS: coredns-custom
+```
+
+- **No block for the zone:** add it, [step 5 of joining](guides/join-a-cluster.md#step-5-forward-the-fleets-names).
+- **Another address:** the `XCluster` was deleted and created again, which gives its DNS a new address. Put the new one in the block.
+- **The same address:** ask it directly, as in that step. If it answers, look for a NodeLocal DNSCache.
+
+## A cluster does not join
+
+| `JOINED False`, with | Fix |
+|----------------------|-----|
+| `NoCertificate`, `NoFleetCA` | [store them](guides/join-a-cluster.md#step-3-store-them-in-the-cluster) |
+| `BadCertificate` | the message says whether it expired, is another cluster's, or has another CA |
+| `NeverPulled` | the hub cannot be reached on port 443: `HubReachable` says why |
+| `NotListed` | add the cluster to the `XFleet` on the hub, with exactly the same name |
+
+## A service is not shared
+
+| `PROTECTED False`, with | Fix |
+|-------------------------|-----|
+| `NotServed` | load the [caller check](getting-started.md#add-the-caller-check-to-traefik) into Traefik. Nobody gets in until then |
+| `Open` | **delete the export at once**, then find out what lets the call through |
+
+- **`forbidden: User … cannot get resource "xserviceexports"`:** only `cluster-admin` and `wxops:platform-admin` may share a service: ask the platform team. See [who is trusted with what](architecture.md#who-is-trusted-with-what).
+- **A message that begins with `milkydns:`** comes from the admission policy: see [what it refuses](reference/labels.md#what-the-admission-policy-refuses).
+
+## Your own site stopped, or `FrontendValidationConflict`
+
+Another `Gateway` uses the same port of Traefik. Give MilkyDNS [a port of its own](guides/join-a-cluster.md#beside-your-own-sites).
+
+Still stuck? [Open an issue]({{ site.repo_url }}/issues/new/choose), with the output of the first three commands.

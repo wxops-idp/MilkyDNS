@@ -64,6 +64,36 @@ Only the last three are code of MilkyDNS. No new proxy, agent or controller runs
 Everything is an ordinary Kubernetes, Gateway API or Traefik object, which you can read with `kubectl`. [Labels, annotations and names](reference/labels.md) lists them.
 Without Gateway API, a cluster that only calls others can use Traefik's `IngressRoute` instead.
 
+## How a cluster knows its neighbours
+
+For every other cluster that has a gateway, `XCluster` keeps a set of objects called `peer-<cluster>`. In cluster `a`, `peer-gpu` stands for the whole cluster `gpu`:
+
+| Object `peer-gpu` | Says |
+|-------------------|------|
+| `HTTPRoute` | names that end with `.gpu.wxops.internal` go to the Service `peer-gpu` |
+| `Service`, without a selector | a name inside this cluster for something outside |
+| `EndpointSlice` | where that is: the address from the `XFleet`, port 443 |
+| `BackendTLSPolicy` | what it must prove: `gw.gpu.wxops.internal`, signed by the fleet CA |
+
+It is the external Service that you may have written by hand before, with mutual TLS, and kept up to date: it appears when a cluster joins, follows its address, and goes when
+the cluster leaves. One set is enough for everything that `gpu` shares.
+
+```mermaid
+flowchart LR
+    P["Pod in a"] -->|"1. any fleet name"| D["MilkyDNS's CoreDNS"]
+    D -.->|"2. always this cluster's Traefik"| P
+    P -->|"3. plain HTTP"| T["Traefik in a"]
+    T -->|"4. where is gpu?"| S["peer-gpu"]
+    T ==>|"5. mutual TLS"| G["Traefik in gpu"]
+```
+
+DNS does not know `peer-gpu`: it gives the same answer for every name of the fleet, and Traefik chooses the cluster. An `ExternalName` Service would not do, because it is only
+another name: the pod would connect by itself, without the cluster's certificate.
+
+```bash
+kubectl -n milkydns-system get svc,endpointslice,backendtlspolicy,httproute | grep peer-
+```
+
 ## Who connects to whom
 
 Open these, and nothing else, between clusters:
@@ -118,6 +148,7 @@ An `XServiceExport` reads the members from its cluster's `XCluster`, updates the
 | MilkyDNS's CoreDNS | every other name in the cluster | names of the fleet, in this cluster |
 | Traefik in a cluster | the cluster itself | every call out of it and into it |
 | another cluster | calls to all the others | calls to that one get a 502 |
+| the `XCluster` is deleted | the cluster itself, and its exports come back with a new one | every call out of it and into it. Its DNS then has a [new address](troubleshooting.md#the-name-does-not-resolve) |
 
 Traefik is the part that carries every call, so run several copies of it. MilkyDNS does not install or scale it.
 
@@ -128,8 +159,17 @@ Traefik is the part that carries every call, so run several copies of it. MilkyD
 | the fleet CA's key | sign any cluster into the fleet. Keep it offline: [Certificates](certificates.md) |
 | the hub | take a cluster out, and say at which address a cluster is found. It cannot let anybody into a service, or pass for another cluster |
 | a cluster's certificate | call what is shared with that cluster |
-| a team's namespace | share its own services, with members of the fleet only |
+| `wxops:platform-admin` in a cluster | share its services, with members of the fleet only |
 
 If the fleet CA's key is kept on the hub, the hub can do all of it.
 
 Crossplane gets one extra role, `deploy/crossplane.yaml`, for the objects above. It is not `cluster-admin`, and gives no access to pods or roles.
+
+People get MilkyDNS's kinds from two roles in `deploy/roles.yaml`, shared by all W'xOps projects and bound cluster-wide:
+
+| Role | May |
+|------|-----|
+| `wxops:platform-admin` | create, change and delete `XFleet`, `XCluster` and `XServiceExport` |
+| `wxops:platform-view` | read them |
+
+Nobody else may, except `cluster-admin`: Kubernetes' own `admin`, `edit` and `view` give nothing here. So a team asks the platform team to share its service.

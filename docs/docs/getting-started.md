@@ -19,6 +19,8 @@ New here? Read these first, a few minutes each:
 | [Concepts](concepts.md) | which words do I need? |
 | [Architecture](architecture.md) | what runs where, and what happens when it stops? |
 | [Certificates](certificates.md) | how do clusters trust each other? |
+| [The caller check](caller-check.md) | what does the plugin in the gateway do, and why? |
+| [Why CoreDNS, and the other parts](why-coredns.md) | what is it made of, and where do the ideas come from? |
 | [How it works, and the proof](how-it-works.md) | why should I believe it? |
 
 1. TOC
@@ -41,9 +43,12 @@ New here? Read these first, a few minutes each:
 ```bash
 VERSION=vX.Y.Z   # from the releases
 
-# Crossplane needs permission for what MilkyDNS creates, and the namespace it works in. The role is added to Crossplane's own; it is never `cluster-admin`
+# Crossplane needs permission for what MilkyDNS creates, and the namespace it works in
 DEPLOY=https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy
 kubectl apply -f $DEPLOY/namespace.yaml -f $DEPLOY/crossplane.yaml
+
+# The platform team's roles, wxops:platform-admin and wxops:platform-view. Bind them with a ClusterRoleBinding
+kubectl apply -f $DEPLOY/roles.yaml
 
 kubectl apply -f - <<EOF
 apiVersion: pkg.crossplane.io/v1
@@ -62,12 +67,87 @@ kubectl wait configuration/milkydns --for=condition=Healthy --timeout=10m
 kubectl api-resources --api-group=wxops.cloud # show full of `wxops.cloud` api installed in your cluster
 kubectl get configuration milkydns            # INSTALLED True, HEALTHY True
 kubectl get xrd                               # one per kind, all ESTABLISHED
-kubectl get functions | grep -e "milkydns"    # MilkyDNS's functions, all HEALTHY
+kubectl get functions                         # MilkyDNS's functions, all HEALTHY
 ```
+
+## Add the caller check to Traefik
+
+Only in clusters that **share** services; a cluster that only calls others does not need it. [What it is, and why](caller-check.md). Traefik must be v3.8 or newer.
+
+**First, Gateway API's own definitions,** if `kubectl get crd gateways.gateway.networking.k8s.io` finds nothing. Without them the upgrade below fails:
+
+```bash
+kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
+```
+
+**Traefik is installed with Helm already.** Keep its values and its chart version, and add one file:
+
+```bash
+helm -n traefik list                                              # CHART traefik-43.4.0 means version 43.4.0
+CHART=43.4.0
+helm -n traefik get values traefik -o yaml > current-values.yaml  # what you set yourself
+
+curl -fLO https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy/traefik/callercheck.yaml
+helm upgrade traefik traefik --repo https://traefik.github.io/charts --version $CHART -n traefik \
+  -f current-values.yaml -f callercheck.yaml
+kubectl -n traefik rollout status deploy/traefik
+```
+
+**You keep your values in Git.** Put `callercheck.yaml` beside them, and name it as one more values file, after your own. It sets only `providers.kubernetesGateway.enabled`,
+`experimental.abortOnPluginFailure` and `experimental.localPlugins.callercheck`.
+
+**Check it.** Traefik does not start with a broken plugin, so the rollout must finish, and this must print the plugin's name:
+
+```bash
+kubectl -n traefik get deploy traefik -o yaml | grep -o 'callercheck.moduleName=.*'
+```
+
+The real proof comes with your first [shared service](guides/share-a-service.md): `PROTECTED True` means that the plugin refused a call.
+
+> [!WARNING]
+>
+> Traefik restarts. With one copy of it, your sites are away for a moment.
+
+> [!NOTE]
+>
+> The chart now also creates a `Gateway` of its own, `traefik-gateway`. It does not disturb MilkyDNS. If you do not use it, add `--set gateway.enabled=false`.
+>
+> Tested with Traefik's own chart, version 43.4.0. The Traefik that comes with k3s is configured by a `HelmChartConfig`, which is not tested yet.
 
 ## From source
 
-With the `crossplane` CLI v2.5.0 and Docker: `make run` builds the project and runs it on a local kind control plane; `make stop` removes it.
+To see it work first, `make demo` starts two local clusters and shares a service between them: [the README]({{ site.repo_url }}#see-it-work) has what it needs.
+
+With the `crossplane` CLI v2.5.0, Go 1.26 and Docker: `make run` builds the project and runs it on a local kind control plane; `make stop` removes it.
+
+## Uninstall
+
+In this order, in the cluster that leaves:
+
+1. On the hub, take the cluster off the `XFleet`.
+2. Remove the block for the zone from the [cluster's DNS](guides/join-a-cluster.md#step-5-forward-the-fleets-names).
+3. Delete the resources while Crossplane and MilkyDNS still run, because they clean up what was created:
+
+   ```bash
+   kubectl delete xserviceexport -A --all --cascade=foreground
+   kubectl delete xcluster,xfleet --all --cascade=foreground
+   ```
+
+4. Delete MilkyDNS. Its functions do not go with the Configuration:
+
+   ```bash
+   kubectl delete configuration milkydns
+   kubectl get functions -o name | grep milkydns | xargs kubectl delete
+   kubectl delete clusterrole wxops:piece:milkydns-read wxops:piece:milkydns-write
+   kubectl delete -f $DEPLOY/crossplane.yaml -f $DEPLOY/namespace.yaml
+   ```
+
+> [!WARNING]
+>
+> The last line deletes the namespace `milkydns-system`, with the cluster's key and certificate. Your Services, Traefik and Crossplane stay. So do
+> `wxops:platform-admin` and `wxops:platform-view`, because other W'xOps projects use them too.
+
+**On the hub, this ends the fleet's list.** The other clusters keep calling each other with the last one they pulled, but none can join, leave or move.
 
 ## Next steps
 
