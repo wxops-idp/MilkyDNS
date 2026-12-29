@@ -116,8 +116,10 @@ crd-check: ## validate each API's CRD (CEL cost included) against the current cl
 e2e-basic-setup: ## after `make run`: Traefik, a load balancer and a certificate, on this one cluster (what GitHub runs)
 	hack/e2e/setup.sh basic
 
-e2e-basic: ## the end-to-end tests that one cluster is enough for, after `make e2e-basic-setup`
-	cd tests && go test -count=1 -tags e2e -timeout 25m ./...
+# The proof that the concept works, one test for each part. `make e2e` has every test.
+BASIC := TestConfigurationIsInstalledAndHealthy|TestTheHubServesTheListToMembersOnly|TestAClusterJoinsAndSaysWhyWhenItCannot|TestACallLeavesThroughItsOwnTraefikAndOnlyToWhoProvesItsName|TestATeamSharesAServiceWithTheClustersItNames
+e2e-basic: ## the proof that the concept works, on one cluster, after `make e2e-basic-setup`: about 3 minutes
+	cd tests && go test -count=1 -tags e2e -timeout 15m -v -run '^($(BASIC))$$' ./...
 
 e2e-setup: ## after `make run`: a second control plane, gpu, and on both Traefik, a load balancer and a certificate (kind, helm, openssl)
 	hack/e2e/setup.sh

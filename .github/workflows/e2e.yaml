@@ -1,12 +1,13 @@
-# Every pull request and push to main, and every release: each kind on one kind cluster (make run). Calls between two real clusters, and moving to
-# managed certificates, are tested by `make e2e` on a developer's machine: CONTRIBUTING.md, Releasing.
+# Every change to what runs in a cluster: the proof that the concept works, five tests on one kind cluster (make run). Everything else is tested by
+# `make e2e` on a developer's machine: CONTRIBUTING.md. A release does not run this again: its commit is already on main.
 name: E2E
 
 on:
   pull_request:
+    paths: ["apis/**", "functions/**", "components/**", "schemas/**", "deploy/**", "tests/**", "hack/e2e/**", "Makefile", "crossplane-project.yaml", ".github/workflows/e2e.yaml"]
   push:
     branches: [main]
-  workflow_call:
+    paths: ["apis/**", "functions/**", "components/**", "schemas/**", "deploy/**", "tests/**", "hack/e2e/**", "Makefile", "crossplane-project.yaml", ".github/workflows/e2e.yaml"]
   workflow_dispatch:
 
 permissions:

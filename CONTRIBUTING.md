@@ -19,7 +19,7 @@ curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_V
    the fleet server on the hub, and the caller check inside Traefik (then also `make traefik-values`). Add a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
    `make test`, `make lint`.
 3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; then `make e2e-basic-setup` and
-   `make e2e-basic` test every kind on this one cluster, as GitHub does; `make e2e-clean` and `make stop`. For calls between clusters or certificates, use two clusters:
+   `make e2e-basic` prove on this one cluster that each kind works, as GitHub does; `make e2e-clean` and `make stop`. For calls between clusters or certificates, use two clusters:
    [hack/e2e](hack/e2e/README.md).
 4. **Document it** on the kind's page in `docs/docs/reference/`; preview with `make docs-serve`.
 
@@ -36,12 +36,12 @@ without installing anything.
 Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z`, the fleet server's image and the
 `CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed.
 
-**First, `make e2e` on two clusters, on your own machine.** GitHub tests on one cluster only, so nothing else shows that clusters still call each other. Then:
+A release runs no end-to-end test again: that belongs to the change ([below](#commits-and-pull-requests)). `main` must be green. Then:
 
 ```bash
 make release-notes VERSION=v0.1.0   # preview the notes, written from the Conventional Commits since the last tag
 make release VERSION=v0.1.0         # unit tests, CHANGELOG.md, the chore(release) commit and the annotated tag; nothing is pushed
-git push origin main v0.1.0         # the Release workflow: CI and E2E on the tag, then build, push, sign and publish the GitHub release
+git push origin main v0.1.0         # the Release workflow: CI on the tag, then build, push, sign and publish the GitHub release
 ```
 
 For highlights, breaking changes and upgrade steps, write [`release-notes/vX.Y.Z.md`](release-notes/README.md) — required when the release has a
@@ -53,6 +53,8 @@ GHCR creates new packages as private: make the Configuration, its `milkydns_fn-*
 ## Commits and pull requests
 
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(<kind>): …`, `fix: …`, `docs: …`, `chore(ci): …`.
+- **A new feature, or a change to `functions/`, `components/`, `apis/` or `deploy/`:** run `make e2e` once on your own machine before the merge, on two clusters, about 50
+  minutes with the set-up. GitHub only proves the concept, with five tests on one cluster. Docs, tests and releases do not need it.
 - One change per pull request. CI must be green: lint, known vulnerabilities, generated files up to date, unit tests, end-to-end tests.
 - A decision worth remembering becomes an ADR, and work spanning several pull requests an RFC, in [`development-docs/`](development-docs/README.md); both
   start as a GitHub issue.
