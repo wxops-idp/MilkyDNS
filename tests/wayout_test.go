@@ -40,33 +40,53 @@ func code(t *testing.T, name string) string {
 }
 
 // forwardZone is the one manual step: the cluster's own DNS forwards the zone. kind has no hook for it, so its ConfigMap is edited.
-func forwardZone(t *testing.T, to string) {
+func forwardZone(t *testing.T, to string) { forwardZoneIn(t, kubectl, to) }
+
+func forwardZoneIn(t *testing.T, cluster in, to string) {
 	t.Helper()
-	corefile := regexp.MustCompile(`(?s)\nwxops\.internal:53 \{.*?\n\}\n`).ReplaceAllString(kubectl(t, "-n", "kube-system", "get", "cm", "coredns", "-o", "jsonpath={.data.Corefile}"), "")
+	corefile := regexp.MustCompile(`(?s)\nwxops\.internal:53 \{.*?\n\}\n`).ReplaceAllString(cluster(t, "-n", "kube-system", "get", "cm", "coredns", "-o", "jsonpath={.data.Corefile}"), "")
 	b, err := json.Marshal(map[string]any{"data": map[string]string{"Corefile": corefile + "\nwxops.internal:53 {\n    forward . " + to + "\n}\n"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	kubectl(t, "-n", "kube-system", "patch", "cm", "coredns", "--type=merge", "-p", string(b))
-	kubectl(t, "-n", "kube-system", "rollout", "restart", "deploy/coredns")
-	kubectl(t, "-n", "kube-system", "rollout", "status", "deploy/coredns", "--timeout=60s")
+	cluster(t, "-n", "kube-system", "patch", "cm", "coredns", "--type=merge", "-p", string(b))
+	cluster(t, "-n", "kube-system", "rollout", "restart", "deploy/coredns")
+	cluster(t, "-n", "kube-system", "rollout", "status", "deploy/coredns", "--timeout=60s")
 }
 
 // inFleet makes this cluster a member called a, beside gpu, and "bank", whose address is really gpu's.
 func inFleet(t *testing.T, routes string) {
 	t.Helper()
-	apply(t, strings.Replace(xfleet(t, routes, "\n    - name: bank\n      gateway: {address: "+read(t, "gpu.address")+"}"),
+	apply(t, strings.Replace(xfleet(t, routes, "\n    - name: bank\n      gateway: {address: "+gpuAddress(t)+"}"),
 		"- name: a\n", "- name: a\n      gateway: {address: "+read(t, "hub.address")+"}\n", 1))
 	apply(t, xcluster(t, "a", routes))
-	joinPeer(t)
+	if two() {
+		joinPeer(t)
+	}
 	apply(t, app)
 	kubectl(t, "-n", "default", "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")
 	eventually(t, 3*time.Minute, "True Rendered", reason(t, "a", "RoutesReady"))
 	forwardZone(t, field(t, "xcluster/a", ".status.dnsAddress")())
-	eventually(t, 30*time.Second, "200", func() string { return code(t, "whoami.demo.gpu") })
+	if two() {
+		eventually(t, 30*time.Second, "200", func() string { return code(t, "whoami.demo.gpu") })
+	}
+}
+
+func TestACallLeavesThroughItsOwnTraefikAndOnlyToWhoProvesItsName(t *testing.T) {
+	inFleet(t, "GatewayAPI")
+	own := kubectl(t, "-n", "traefik", "get", "svc", "traefik", "-o", "jsonpath={.spec.clusterIP}")
+	eventually(t, 30*time.Second, own, func() string {
+		return curl(t, "-o", "/dev/null", "-w", "%{remote_ip}", "http://whoami.demo.bank.wxops.internal")
+	})
+	eventually(t, 30*time.Second, "500", func() string { return code(t, "whoami.demo.bank") }) // another cluster answers at its address
+	if got := code(t, "whoami.demo.mars"); got != "404" {
+		t.Errorf("a cluster that is not in the fleet: %s", got)
+	}
+	eventually(t, time.Minute, "Unavailable its certificate is wrong", sees(t, "bank"))
 }
 
 func TestAPodCallsAnotherClusterByName(t *testing.T) {
+	needsTwoClusters(t)
 	for _, routes := range []string{"GatewayAPI", "IngressRoute"} {
 		t.Run(routes, func(t *testing.T) {
 			inFleet(t, routes)

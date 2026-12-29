@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # After `make run`: a second control plane with MilkyDNS, gpu, and on both Traefik, a load balancer and the cluster's certificate.
-# Writes both kubeconfigs, the certificates and the gateways' addresses to _output/e2e. No cluster has joined yet: the tests, or you, do that.
+# "basic" as an argument leaves gpu out: one cluster, for the tests that GitHub runs.
+# Writes the kubeconfigs, the certificates and the gateways' addresses to _output/e2e. No cluster has joined yet: the tests, or you, do that.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$PWD/_output/e2e; HUB=crossplane-milkydns; PEER=milkydns-gpu
@@ -15,7 +16,9 @@ docker build -q -t "$IMAGE" images/fleet-server >/dev/null
 WAS=$(kubectl config current-context 2>/dev/null || true)
 back() { [ -z "$WAS" ] || kubectl config use-context "$WAS" >/dev/null; }
 trap back EXIT
-make -s run CONTROL_PLANE="$PEER" >"$OUT/gpu-run.log" 2>&1 || { tail -5 "$OUT/gpu-run.log"; exit 1; }
+if [ "${1:-}" != basic ]; then
+  make -s run CONTROL_PLANE="$PEER" >"$OUT/gpu-run.log" 2>&1 || { tail -5 "$OUT/gpu-run.log"; exit 1; }
+fi
 hack/e2e/load-balancer.sh start
 
 member() { # kubeconfig's name, cluster in the fleet, kind cluster, helm arguments
@@ -37,6 +40,10 @@ gpu() {
   $k apply -f hack/e2e/exports.yaml
   $k -n demo rollout status deploy/whoami --timeout=90s; $k -n demo rollout status deploy/grpc --timeout=90s
 }
-member hub a "$HUB" -f deploy/traefik/callercheck.yaml -f hack/e2e/hub-values.yaml >"$OUT/hub.log" 2>&1 & A=$!; gpu >"$OUT/gpu.log" 2>&1 & B=$!
-wait $A || { tail -5 "$OUT/hub.log"; exit 1; }; wait $B || { tail -5 "$OUT/gpu.log"; exit 1; }
-for c in hub gpu; do echo "$c: $(cat "$OUT/$c.address")"; done
+member hub a "$HUB" -f deploy/traefik/callercheck.yaml -f hack/e2e/hub-values.yaml >"$OUT/hub.log" 2>&1 & A=$!
+if [ "${1:-}" != basic ]; then
+  gpu >"$OUT/gpu.log" 2>&1 & B=$!
+  wait $B || { tail -5 "$OUT/gpu.log"; exit 1; }
+fi
+wait $A || { tail -5 "$OUT/hub.log"; exit 1; }
+for f in "$OUT"/*.address; do echo "$(basename "$f" .address): $(cat "$f")"; done

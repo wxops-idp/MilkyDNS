@@ -91,9 +91,17 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 | `status.dnsAddress` | string | Where the fleet's names are answered: forward the zone to it in the cluster's own DNS, once. |
 | `status.certificate` | object | This cluster's certificate. |
 | `status.certificate.expires` | string (date-time) | When it stops working. From then on this cluster is cut off, both ways. |
-| `status.certificate.expiresSoon` | boolean | Renew it now: a third of its life is left, or 30 days if that is less. |
+| `status.certificate.expiresSoon` | boolean | Renew it now: a quarter of its life is left, or 30 days if that is less. Automation should have renewed it before. |
+| `status.certificate.signedBy` | string | The CA that signed it: the fleet CA if it was signed by hand, OpenBao's if this cluster has moved to managed certificates. |
+| `status.certificate.fleetCA` | string | The fingerprint of the fleet CA that it leads to. |
+| `status.fleetCAs` | []object | The fleet CAs this cluster trusts, from the ConfigMap milkydns-fleet-ca: one, or two while the fleet CA is being changed. |
+| `status.fleetCAs[].name` | string | Its name. |
+| `status.fleetCAs[].fingerprint` | string | The start of its SHA-256 fingerprint, as openssl shows it. |
+| `status.fleetCAs[].expires` | string (date-time) | When it stops working, and every certificate it signed with it. |
 
 <!-- /status -->
+
+Changing `routes` in a running cluster replaces every route, and can fail a call or two while it does.
 
 ## Who can be reached
 
@@ -128,5 +136,9 @@ kubectl describe xcluster <name>
 | `Joined=False` | `NeverPulled` | the hub was never reached: see `HubReachable` |
 | `Joined=False` | `NotListed` | the `XFleet` does not list this cluster, or no longer does |
 | `HubReachable=False` | `PullFailed` | the message says why |
+| `CertificateHealthy=True` | `Healthy` | nothing to do |
+| `CertificateHealthy=False` | `ExpiresSoon` | a warning, everything still works: renew it, or look at why the automation did not |
+| `CertificateHealthy=False` | `FleetCAExpiresSoon` | a warning for the whole fleet: renew the fleet CA |
+| `CertificateHealthy=False` | `Expired`, `CannotBeUsed`, `Missing` | this cluster is cut off until a good one is stored |
 | `RoutesReady=True` | `Rendered` | pods can call other clusters by name |
 | `RoutesReady=False` | `Waiting`, `CannotRender` | the message says for what; what already ran is kept |

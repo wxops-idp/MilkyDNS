@@ -47,6 +47,7 @@ func proves(t *testing.T, name string) {
 }
 
 func TestShowsWhoCanBeReachedAndWhyNot(t *testing.T) {
+	needsTwoClusters(t)
 	inFleet(t, "GatewayAPI")
 	eventually(t, time.Minute, "Available", sees(t, "gpu"))
 	eventually(t, time.Minute, "Unavailable its certificate is wrong", sees(t, "bank"))

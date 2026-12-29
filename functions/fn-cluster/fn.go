@@ -100,6 +100,9 @@ func (f *Function) run(ctx context.Context, req *fnv1.RunFunctionRequest, rsp *f
 			continue
 		}
 		response.ConditionFalse(rsp, c.kind, c.reason).WithMessage(c.message)
+		if c.warning {
+			continue
+		}
 		rsp.GetMeta().Ttl = durationpb.New(soon)
 		if c.kind != "HubReachable" { // without the hub, this cluster works on
 			ready = resource.ReadyFalse
@@ -232,12 +235,14 @@ func notReady(n string, observed map[resource.Name]resource.ObservedComposed) st
 type condition struct {
 	kind, reason, message string
 	ok                    bool
+	warning               bool // somebody should act, but everything works
 }
 
 // membership is what is known after one run: the list in use, new or remembered, and how it went.
 type membership struct {
 	file       File
 	identity   *Identity
+	trusted    []Authority
 	problem    string // why the identity cannot be used, or ""
 	conditions []condition
 }
@@ -254,6 +259,7 @@ func (f *Function) join(ctx context.Context, req *fnv1.RunFunctionRequest, clust
 
 	creds, err := request.GetCredentials(req, tlsCredential)
 	if err != nil || len(creds.Data["tls.crt"]) == 0 {
+		m.conditions = append(m.conditions, condition{kind: "CertificateHealthy", reason: "Missing", message: "there is none yet"})
 		return notJoined("NoCertificate", fmt.Sprintf("store this cluster's certificate in Secret %s/%s", namespace, tlsSecret))
 	}
 	ca := ""
@@ -267,6 +273,8 @@ func (f *Function) join(ctx context.Context, req *fnv1.RunFunctionRequest, clust
 	if !id.Expires.IsZero() {
 		m.identity = &id
 	}
+	m.trusted = authorities([]byte(ca), f.now())
+	m.conditions = append(m.conditions, certificateHealth(id, err, m.trusted, f.now()))
 	if err != nil {
 		return notJoined("BadCertificate", err.Error())
 	}
@@ -309,7 +317,17 @@ func (m membership) status() map[string]any {
 		s["healthCheckTimeout"], s["members"] = m.file.HealthCheck.Timeout, members
 	}
 	if m.identity != nil {
-		s["certificate"] = map[string]any{"expires": m.identity.Expires.UTC().Format(time.RFC3339), "expiresSoon": m.identity.ExpiresSoon}
+		s["certificate"] = map[string]any{"expires": m.identity.Expires.UTC().Format(time.RFC3339), "expiresSoon": m.identity.ExpiresSoon, "signedBy": m.identity.SignedBy}
+		if m.identity.Root != "" {
+			s["certificate"].(map[string]any)["fleetCA"] = m.identity.Root
+		}
+	}
+	if len(m.trusted) > 0 {
+		list := make([]any, 0, len(m.trusted))
+		for _, a := range m.trusted {
+			list = append(list, map[string]any{"name": a.Name, "fingerprint": a.Fingerprint, "expires": a.Expires.UTC().Format(time.RFC3339)})
+		}
+		s["fleetCAs"] = list
 	}
 	return s
 }

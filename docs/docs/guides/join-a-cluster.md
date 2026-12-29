@@ -67,6 +67,11 @@ On the hub, add the cluster to the [`XFleet`](../reference/xfleet.md). In the cl
 kubectl wait xcluster/gpu --for=condition=RoutesReady --timeout=3m
 ```
 
+> [!WARNING]
+>
+> Create **one** `XCluster` per cluster: with two, no service can be shared. And do not delete it to repair something. Without it no call gets in or out, and a new one has
+> another DNS address, which you must then put into the block of step 5.
+
 ## Step 5. Forward the fleet's names
 
 The cluster's own DNS sends the zone to MilkyDNS, once. It is the DNS of every pod, so go in this order.

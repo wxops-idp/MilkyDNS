@@ -21,6 +21,6 @@ kubectl explain <kind>.spec --recursive
 |------|------------|------------|
 | [**XFleet**](xfleet.md) | which clusters belong together | the platform team, once, on the hub |
 | [**XCluster**](xcluster.md) | one cluster's membership | the platform team, once in every cluster |
-| [**XServiceExport**](xserviceexport.md) | one Service, shared with the clusters named | the team that owns the Service |
+| [**XServiceExport**](xserviceexport.md) | one Service, shared with the clusters named | the platform team, for each Service to share |
 
 [Labels, annotations and names](labels.md) lists what these kinds put into a cluster.

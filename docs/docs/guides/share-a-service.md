@@ -8,7 +8,7 @@ description: "Let other clusters call a Service of yours, limit how often, and c
 # Share a service
 {: .no_toc }
 
-For a team with a Service in a cluster of the fleet: let the clusters you choose call it, and nobody else.
+Let the clusters you choose call a Service, and nobody else.
 {: .fs-5 .fw-300 }
 
 1. TOC
@@ -21,7 +21,9 @@ The platform team does this once in your cluster:
 | Needed | Check |
 |--------|-------|
 | the cluster [has joined](join-a-cluster.md), with a gateway and `routes: GatewayAPI` | `kubectl get xcluster` says `JOINED True` |
-| the caller check is loaded in Traefik | see [below](#load-the-caller-check-once) |
+| the caller check is loaded in Traefik | see [Getting started](../getting-started.md#add-the-caller-check-to-traefik) |
+
+Creating an `XServiceExport` takes `wxops:platform-admin` or `cluster-admin`. A team without it gives the platform team the port and the clusters.
 
 ## Step 1. Share it
 
@@ -125,21 +127,6 @@ kubectl -n ai-suite delete xserviceexport vllm
 ```
 
 The Service itself is not touched.
-
-## Load the caller check, once
-
-For the platform team, in every cluster that shares services. Clusters that only call others do not need it. Add one file to the values you install Traefik with:
-
-```bash
-curl -fLO https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy/traefik/callercheck.yaml
-helm upgrade traefik traefik --repo https://traefik.github.io/charts -n traefik -f your-values.yaml -f callercheck.yaml
-```
-
-Traefik restarts. The file holds the plugin's source, about 60 lines to read, and switches on Traefik's Gateway API provider.
-
-> [!NOTE]
->
-> Tested with Traefik's own Helm chart. The Traefik that comes with k3s is configured by a `HelmChartConfig`, which is not tested yet.
 
 ## If somebody goes around it
 

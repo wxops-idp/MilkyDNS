@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/crossplane/function-sdk-go/errors"
@@ -22,6 +25,8 @@ type Identity struct {
 	TrustDomain string
 	Expires     time.Time
 	ExpiresSoon bool
+	SignedBy    string // the CA that signed it: the fleet CA, or one under it
+	Root        string // the fingerprint of the fleet CA it leads to
 }
 
 // NewIdentity reads the certificate and refuses one that would not work: another cluster's, another CA's, or an expired one.
@@ -38,8 +43,8 @@ func NewIdentity(cluster string, crt, key, ca []byte, now time.Time) (Identity, 
 	if err != nil {
 		return id, errors.Wrap(err, "cannot read the certificate")
 	}
-	id.Certificate, id.Expires = pair, leaf.NotAfter
-	id.ExpiresSoon = leaf.NotAfter.Sub(now) < min(leaf.NotAfter.Sub(leaf.NotBefore)/3, 30*24*time.Hour)
+	id.Certificate, id.Expires, id.SignedBy = pair, leaf.NotAfter, leaf.Issuer.CommonName
+	id.ExpiresSoon = soonOver(leaf, now, 30*24*time.Hour)
 	if now.After(leaf.NotAfter) {
 		return id, fmt.Errorf("the certificate expired on %s: sign a new one", leaf.NotAfter.UTC().Format(time.RFC3339))
 	}
@@ -57,10 +62,31 @@ func NewIdentity(cluster string, crt, key, ca []byte, now time.Time) (Identity, 
 			between.AddCert(c)
 		}
 	}
-	if _, err := leaf.Verify(x509.VerifyOptions{Roots: id.CA, Intermediates: between, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+	chains, err := leaf.Verify(x509.VerifyOptions{Roots: id.CA, Intermediates: between, CurrentTime: now, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}})
+	if err != nil {
 		return id, errors.Wrap(err, "the fleet CA did not sign this certificate")
 	}
+	// A renewed fleet CA has the same key as the old one: while both are trusted, the certificate leads to both, and the one that lasts longer counts.
+	root := chains[0][len(chains[0])-1]
+	for _, c := range chains {
+		if last := c[len(c)-1]; last.NotAfter.After(root.NotAfter) {
+			root = last
+		}
+	}
+	id.Root = fingerprint(root)
 	return id, nil
+}
+
+// soonOver warns when a quarter of a certificate's life is left, or a fixed time if that is less. Automation renews when a third is left, so a warning
+// means that it did not.
+func soonOver(c *x509.Certificate, now time.Time, atMost time.Duration) bool {
+	return c.NotAfter.Sub(now) < min(c.NotAfter.Sub(c.NotBefore)/4, atMost)
+}
+
+// fingerprint tells certificates apart that have the same name: the start of the SHA-256 that `openssl x509 -fingerprint -sha256` shows.
+func fingerprint(c *x509.Certificate) string {
+	sum := sha256.Sum256(c.Raw)
+	return strings.ToUpper(hex.EncodeToString(sum[:8]))
 }
 
 // client calls one address, whatever the name, and accepts only a certificate for that name signed by the fleet CA.

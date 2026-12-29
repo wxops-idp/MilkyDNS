@@ -1,5 +1,12 @@
 # The end-to-end set-up
 
+| | One cluster | Two clusters |
+|---|---|---|
+| Set up | `make run`, `make e2e-basic-setup` | `make run`, `make e2e-setup`, `make e2e-automation` |
+| Test | `make e2e-basic` | `make e2e`, about 40 minutes |
+| Shows | that each kind does its job. `gpu` is only on the list, and the tests call with its certificate | that pods really call each other, also while the hub, a certificate or the fleet CA changes |
+| Where | GitHub, for every pull request | your own machine, and always before a release |
+
 `make run`, then `make e2e-setup`:
 
 | Cluster | Is | Has |
@@ -12,6 +19,10 @@
 To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-locally.md).
 
 Kubeconfigs, certificates and both gateways' addresses are left in `_output/e2e`.
+
+**Managed certificates:** `make e2e-automation`, before a cluster joins, adds cert-manager and OpenBao. The fleet still starts with certificates signed by hand, because
+that is where every user begins; `automation/renew.sh` prints what moves one cluster. OpenBao runs in dev mode: in memory, with the token `root`, and any cluster that may
+call it could take it over. It is for tests only.
 
 **LoadBalancer Services** get their address from [cloud-provider-kind](https://github.com/kubernetes-sigs/cloud-provider-kind), a real cloud controller for kind. It
 runs in one container, `milkydns-load-balancer`, with access to Docker's socket, and starts one small proxy per Service. It serves every kind cluster on the machine.

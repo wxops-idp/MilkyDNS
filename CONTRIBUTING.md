@@ -17,8 +17,9 @@ curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_V
    `pre-commit install` once, and each commit checks it; `make reference-check` runs the same check by hand.
 2. **Change behaviour** in `functions/<name>/`, with a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
    `make test`, `make lint`.
-3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; `make e2e-setup` adds
-   Traefik, certificates and a second cluster; `make e2e` runs the end-to-end tests against them; `make e2e-clean` and `make stop`.
+3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; then `make e2e-basic-setup` and
+   `make e2e-basic` test every kind on this one cluster, as GitHub does; `make e2e-clean` and `make stop`. For calls between clusters or certificates, use two clusters:
+   [hack/e2e](hack/e2e/README.md).
 4. **Document it** on the kind's page in `docs/docs/reference/`; preview with `make docs-serve`.
 
 A new kind follows the same steps with the CLI's generators — see [AGENTS.md](AGENTS.md), rule 2.
@@ -32,7 +33,9 @@ without installing anything.
 ## Releasing
 
 Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z` and the
-`CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed:
+`CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed.
+
+**First, `make e2e` on two clusters, on your own machine.** GitHub tests on one cluster only, so nothing else shows that clusters still call each other. Then:
 
 ```bash
 make release-notes VERSION=v0.1.0   # preview the notes, written from the Conventional Commits since the last tag

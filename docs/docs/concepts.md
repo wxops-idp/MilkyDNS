@@ -50,7 +50,7 @@ The name says where the service lives:
 | `XCluster` | a planet | who this cluster is, and where its hub is | every cluster, once |
 | `XServiceExport` | the signal a planet sends | which service to share, and which clusters may call it | beside the service |
 
-Sharing a service takes one resource, written by the team that owns it:
+Sharing a service takes one resource, in the service's own namespace:
 
 ```yaml
 apiVersion: wxops.cloud/v1alpha1
@@ -83,9 +83,9 @@ flowchart LR
 
 ## Safe by default
 
-- Nothing is shared until a team exports it, and an export with no allowed cluster lets nobody in.
+- Nothing is shared until it is exported, and an export with no allowed cluster lets nobody in.
 - An export is ready only after a call that must be refused was refused.
-- A cluster that leaves the fleet is refused, even by a team that still lists it.
+- A cluster that leaves the fleet is refused, even by an export that still lists it.
 - Only the owning cluster decides who may call its services. The hub cannot.
 - An administrator approves each new cluster. Its private key never leaves it.
 - The check is per cluster: every workload in an allowed cluster can call the service.

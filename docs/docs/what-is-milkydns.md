@@ -20,19 +20,34 @@ MilkyDNS lets a workload in one Kubernetes cluster call a service in another by 
 
 ## The problem
 
-A service runs in one cluster and a workload in another needs it: a model on the GPU cluster, a shared secret store, a central monitoring stack.
+GPUs are expensive, so they often sit in one cluster while the applications run in others. The model already has a name in its own cluster, `vllm.ai-suite`. For an application
+in another cluster to call it, somebody usually has to set up:
+
+- a DNS record, in Route 53 or another DNS outside Kubernetes
+- a load balancer, and a certificate for it
+- a firewall rule
+
+That is for one internal call, and again for the next service. The name now lives far from the service it belongs to, often with another team, and every call depends on it. A
+shared secret store or a central monitoring stack has the same problem.
 
 | The usual answers | What they cost |
 |-------------------|----------------|
 | Join the clusters' networks | tunnels, routes, and address ranges that must never overlap; everything is reachable until you forbid it |
+| A load balancer and a DNS record for each service | the work above, every time; two places to keep in step |
 | Put the service on the internet | a public address, and a login for something that was only meant for your own clusters |
 | Run a service mesh everywhere | a proxy beside your workloads or on your nodes, in every cluster |
 
-MilkyDNS joins the **services** instead. Each cluster keeps its own network, and only what a team shares can be reached.
+MilkyDNS joins the **services** instead. Each cluster keeps its own network, and only what you share can be reached.
+
+- **The name stays in Kubernetes,** next to its service. There is no record to create anywhere else.
+- **One firewall rule for each cluster that shares,** port 443, however many services it shares.
+- **Any CNI will do,** and address ranges may overlap. Only the optional `isolation` needs a network that enforces NetworkPolicy.
+
+Users on the internet still need your public DNS and load balancer: MilkyDNS is for calls between your own clusters.
 
 ## What it looks like
 
-The team that owns the service, in cluster `gpu`:
+In cluster `gpu`, where the service runs:
 
 ```yaml
 apiVersion: wxops.cloud/v1alpha1
@@ -53,7 +68,7 @@ Any pod in cluster `a`:
 curl http://vllm.ai-suite.gpu.wxops.internal
 ```
 
-There is no certificate, tunnel or address in either of them. The platform team set up both clusters once; from then on, teams share services on their own.
+There is no certificate, tunnel or address in either of them. The platform team set up both clusters once; from then on, sharing a service is this one resource.
 
 ## Why the name
 
@@ -79,7 +94,18 @@ gRPC.
 | must share from a cluster that nothing can connect to | Skupper |
 | want to send users to the nearest cluster | k8gb |
 
-One limit to know before you start: access is given to a **cluster**. Every workload in an allowed cluster can call the service.
+## Limits
+
+| | |
+|---|---|
+| Access | is given to a **cluster**: every workload in an allowed cluster can call the service |
+| Protocols | HTTP and gRPC. No UDP and no raw TCP |
+| Clusters in a fleet | at most 100, each with a name of up to 50 characters |
+| Shared services | a name of up to 54 characters |
+| Gateways | an IP address, not a hostname, and port 443 |
+| `XCluster` | one per cluster |
+
+**Not tested yet:** IPv6, WebSocket, calls that stay open for long, heavy load, clusters with several nodes, any Kubernetes but kind, and upgrading MilkyDNS.
 
 ## Next steps
 

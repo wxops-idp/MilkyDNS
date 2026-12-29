@@ -189,10 +189,11 @@ func TestWarnsBeforeTheCertificateExpires(t *testing.T) {
 		life, left time.Duration
 		want       bool
 	}{
-		"a year, 31 days left":     {365 * day, 31 * day, false},
-		"a year, 29 days left":     {365 * day, 29 * day, true},
-		"30 days, 11 left":         {30 * day, 11 * day, false},
-		"30 days, 9 left: a third": {30 * day, 9 * day, true},
+		"a year, 31 days left":                                 {365 * day, 31 * day, false},
+		"a year, 29 days left":                                 {365 * day, 29 * day, true},
+		"30 days, 9 left: cert-manager has just renewed at 10": {30 * day, 9 * day, false},
+		"30 days, 7 left: a quarter, so nobody renewed":        {30 * day, 7 * day, true},
+		"an hour, 14 minutes left":                             {time.Hour, 14 * time.Minute, true},
 	} {
 		ca := newAuthority(t)
 		crt, key := ca.sign(gpuID, tc.life)

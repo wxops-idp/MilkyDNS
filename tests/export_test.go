@@ -72,7 +72,10 @@ func TestATeamSharesAServiceWithTheClustersItNames(t *testing.T) {
 		t.Errorf("host = %q", got)
 	}
 
-	callFromPeer(t, "200", "web.shop.a.wxops.internal")
+	if two() {
+		callFromPeer(t, "200", "web.shop.a.wxops.internal")
+	}
+	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))
 	eventually(t, 10*time.Second, refusedByUs, member(t, "b"))
 	eventually(t, 10*time.Second, refusedByUs, member(t, "a"))
 	eventually(t, 10*time.Second, "no connection", member(t, ""))

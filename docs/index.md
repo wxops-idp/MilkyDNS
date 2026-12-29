@@ -33,72 +33,76 @@ Call a service in another Kubernetes cluster by its name. The clusters keep thei
 
 ## What you get from MilkyDNS
 
-- **Sharing a service takes one resource.** A team names the port and the clusters. It never touches a certificate, a gateway or DNS. [Share a service]({{ site.baseurl }}{% link docs/guides/share-a-service.md %})
+- **Sharing a service takes one resource.** It names the port and the clusters. Nobody touches a certificate, a gateway or DNS. [Share a service]({{ site.baseurl }}{% link docs/guides/share-a-service.md %})
 - **Protection you can see.** A service says that it is protected only after a call that must be refused was refused. [The proof]({{ site.baseurl }}{% link docs/how-it-works.md %})
 - **Mutual TLS between clusters.** Each one proves who it is with a certificate. A header or an address proves nothing. [Certificates]({{ site.baseurl }}{% link docs/certificates.md %})
 - **No hub in the way.** Calls go straight from cluster to cluster, and go on while the hub is down. [Architecture]({{ site.baseurl }}{% link docs/architecture.md %})
 - **A hub without keys to your clusters.** They pull what they need. The hub never writes to them, and can take access away but not give it.
 - **Nothing exotic to learn.** Crossplane, Traefik, CoreDNS and ordinary Kubernetes objects: no sidecar, no tunnel, no joined network.
 
-## In one minute
-
-A team in cluster `gpu` shares its service with cluster `a`:
-
-```yaml
-apiVersion: wxops.cloud/v1alpha1
-kind: XServiceExport
-metadata:
-  name: vllm
-  namespace: ai-suite
-spec:
-  serviceRef:
-    port: 8000
-  allowedClusters:
-    - a
-```
-
-Any pod in cluster `a` calls it by name, over plain HTTP:
-
-```bash
-curl http://vllm.ai-suite.gpu.wxops.internal
-```
-
-```mermaid
-flowchart LR
-    P["Pod in a"] -->|"plain HTTP"| TA["Traefik a"]
-    TA ==>|"mutual TLS"| TG["Traefik gpu"]
-    TG -->|"a is allowed"| S["vllm"]
-```
-
 ## Where to start
+
+### The story
+
+New here? Why it exists, what it is made of, and why you can believe it.
 
 <div class="brand-cards">
   <a class="brand-card" href="{{ site.baseurl }}{% link docs/what-is-milkydns.md %}">
     <strong>What is MilkyDNS</strong>
-    <span>The problem it solves, and whether it is for you.</span>
+    <span>A GPU in one cluster, an application in another: the problem, and whether this is for you.</span>
   </a>
-  <a class="brand-card" href="{{ site.baseurl }}{% link docs/guides/try-it-locally.md %}">
-    <strong>Try it on your machine</strong>
-    <span>Two local clusters, and every behaviour one at a time.</span>
+  <a class="brand-card" href="{{ site.baseurl }}{% link docs/why-coredns.md %}">
+    <strong>Why CoreDNS, and the other parts</strong>
+    <span>How a name comes back into your cluster, and the work that inspired us.</span>
   </a>
+  <a class="brand-card" href="{{ site.baseurl }}{% link docs/how-it-works.md %}">
+    <strong>How it works, and the proof</strong>
+    <span>The questions teams ask before they trust it, and what we saw when we tried.</span>
+  </a>
+</div>
+
+### The guides
+
+You have clusters to connect. One goal per page, from the first command to the check.
+
+<div class="brand-cards">
   <a class="brand-card" href="{{ site.baseurl }}{% link docs/guides/join-a-cluster.md %}">
     <strong>Join a cluster</strong>
-    <span>For the platform team: certificate, gateway and DNS, once per cluster.</span>
+    <span>Certificate, gateway and DNS, once per cluster.</span>
   </a>
   <a class="brand-card" href="{{ site.baseurl }}{% link docs/guides/share-a-service.md %}">
     <strong>Share a service</strong>
-    <span>For the application team: one resource in your own namespace.</span>
+    <span>One resource, in the service's own namespace.</span>
+  </a>
+  <a class="brand-card" href="{{ site.baseurl }}{% link docs/guides/managed-certificates.md %}">
+    <strong>Move to managed certificates</strong>
+    <span>Let cert-manager and OpenBao renew them, and go back whenever you like.</span>
+  </a>
+</div>
+
+### Explore
+
+You learn by trying, and by looking inside.
+
+<div class="brand-cards">
+  <a class="brand-card" href="{{ site.baseurl }}{% link docs/guides/try-it-locally.md %}">
+    <strong>Try it on your machine</strong>
+    <span>Two local clusters, and every behaviour one at a time.</span>
   </a>
   <a class="brand-card" href="{{ site.baseurl }}{% link docs/architecture.md %}">
     <strong>Architecture</strong>
     <span>What runs where, who connects to whom, and what happens when a part stops.</span>
   </a>
-  <a class="brand-card" href="{{ site.baseurl }}{% link docs/reference/index.md %}">
-    <strong>Reference</strong>
-    <span>One page per kind: an example, every field and its status.</span>
+  <a class="brand-card" href="{{ site.baseurl }}{% link docs/caller-check.md %}">
+    <strong>The caller check</strong>
+    <span>The small plugin that decides which cluster may call which service.</span>
   </a>
 </div>
 
+Looking something up? The [Reference]({{ site.baseurl }}{% link docs/reference/index.md %}) has every kind and field, and
+[Troubleshooting]({{ site.baseurl }}{% link docs/troubleshooting.md %}) starts from what you see.
+
 > [!NOTE]
 >
-> The first version is being built, and has no release yet. From source, on a local cluster: `make run`.
+> The first version is being built, and has no release yet. To see it work on your machine, in about 5 minutes: `make demo`, from
+> [a copy of the repository]({{ site.repo_url }}#see-it-work).

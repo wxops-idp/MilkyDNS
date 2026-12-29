@@ -8,7 +8,7 @@ description: "One Service, shared with the clusters you name."
 # XServiceExport
 {: .no_toc }
 
-One Service of a team's namespace, shared with the clusters it names. Nobody else gets in, and the team needs to know nothing about certificates or gateways.
+One Service, shared with the clusters you name. Nobody else gets in, and the team that owns it needs to know nothing about certificates or gateways.
 {: .fs-5 .fw-300 }
 
 1. TOC
@@ -21,7 +21,7 @@ One Service of a team's namespace, shared with the clusters it names. Nobody els
 From [`examples/xserviceexport.yaml`]({{ site.repo_url }}/blob/main/examples/xserviceexport.yaml) — apply it as is, or copy what you need:
 
 ```yaml
-# In cluster "gpu", by the team that owns namespace "ai-suite": cluster "a" may call the Service vllm, at vllm.ai-suite.gpu.wxops.internal.
+# In cluster "gpu", in the namespace of the Service: cluster "a" may call the Service vllm, at vllm.ai-suite.gpu.wxops.internal.
 apiVersion: wxops.cloud/v1alpha1
 kind: XServiceExport
 metadata:
@@ -38,10 +38,10 @@ spec:
 
 ## Before you apply it
 
-The cluster needs, once, from the platform team:
+You need `wxops:platform-admin` or `cluster-admin`. The cluster needs, once:
 
 - an [`XCluster`](xcluster.md) that has joined, with `routes: GatewayAPI`, and a gateway address in the [`XFleet`](xfleet.md)
-- the caller check in Traefik: the Helm values file `deploy/traefik/callercheck.yaml`
+- the [caller check in Traefik](../getting-started.md#add-the-caller-check-to-traefik)
 
 ## Fields
 
@@ -96,7 +96,7 @@ kubectl -n ai-suite describe xserviceexport vllm
 | `Accepted=False` | `NoService` | the Service, or its port, does not exist |
 | `Accepted=False` | `NoExtension` | a `Middleware` of `extensionRefs` does not exist: nobody gets in until it does |
 | `Accepted=False` | `CannotIsolate` | `isolation` is asked for, but the Service selects no pods |
-| `Accepted=False` | `NoCluster`, `NotJoined` | this cluster is not in a fleet yet: what was shared stays as it is |
+| `Accepted=False` | `NoCluster`, `NotJoined` | this cluster has no `XCluster`, or has not joined. The route is kept, but without an `XCluster` there is no gateway, so nobody gets in |
 | `Accepted=False` | `NotAMember`, `NoGateway` | the `XFleet` does not list this cluster, or not its gateway: nothing is shared |
 | `Accepted=False` | `NeedsGatewayAPI` | the `XCluster` has `routes: IngressRoute`: nothing is shared |
 | `Accepted=False` | `BadName` | the name of the export cannot be used in DNS |

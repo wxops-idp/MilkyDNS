@@ -1,7 +1,7 @@
 ---
 title: Try it on your machine
 parent: Guides
-nav_order: 3
+nav_order: 5
 description: "Two local clusters, and every behaviour of the three kinds one at a time, with what to expect."
 ---
 
@@ -13,6 +13,11 @@ Two kind clusters on one machine, and every behaviour of the three kinds, one at
 
 1. TOC
 {:toc}
+
+> [!TIP]
+>
+> **First visit?** Run `make demo` instead: one command, about 5 minutes, and you see a service shared and refused. Then come back: step 1 is done already, so go on from step 2,
+> and pick the steps you are curious about.
 
 ## Step 1. Start the clusters
 
@@ -29,7 +34,7 @@ flowchart LR
     end
 ```
 
-With Docker, kind, helm, openssl and the `crossplane` CLI v2.5.0, in a copy of the repository:
+With Docker, kind, kubectl, helm, openssl, Go 1.26 and the `crossplane` CLI v2.5.0, in a copy of the repository:
 
 ```text
 make run
@@ -466,7 +471,111 @@ kubectl annotate xcluster a look=good --overwrite > /dev/null
 kubectl wait xcluster/a --for=condition=Joined --timeout=2m
 ```
 
-## Step 10. Without Gateway API
+## Step 10. Managed certificates, and back
+
+**Now:** you signed both certificates by hand. Nothing renews them, so each cluster is cut off on the day its certificate expires.
+
+```mermaid
+flowchart LR
+    CA["Fleet CA's key, in your hands"] -->|"signs by hand"| SA["Certificate of a"]
+    CA -->|"signs by hand"| SG["Certificate of gpu"]
+    SA --> TA["Traefik a"]
+    SG --> TG["Traefik gpu"]
+    TA <==>|"mutual TLS"| TG
+```
+
+**After this step:** `gpu` renews its own. New in this step is what is green:
+
+```mermaid
+flowchart TB
+    subgraph H["crossplane-milkydns: the hub, and cluster a"]
+        CH["cert-manager"] -->|"1. makes"| CA["Fleet CA"]
+        CA -->|"2. signs once"| B["OpenBao, with a CA of its own"]
+        CA -->|"signed by hand, as before"| SA["Certificate of a"]
+        SA -->|"used by"| TA["Traefik, with the caller check"]
+        TA -->|"5. gpu is allowed"| B
+    end
+    subgraph G["milkydns-gpu: cluster gpu"]
+        CG["cert-manager"] -->|"3. asks for a certificate"| TG["Traefik"]
+        CG -->|"7. stores"| SG["Certificate of gpu"]
+        SG -->|"8. used by"| TG
+    end
+    TG ==>|"4. mutual TLS"| TA
+    B -.->|"6. signs, for the names of gpu only"| CG
+    classDef new fill:#d5f0dc,stroke:#2e7d4f,color:#12351f
+    class CH,B,CG new
+```
+
+| Step | What happens | Why |
+|------|--------------|-----|
+| **Once,** when you install it | | |
+| 1. makes | cert-manager on the hub creates the fleet CA | both clusters trust it, and so all that it signs. A real fleet has one already |
+| 2. signs once | the fleet CA signs OpenBao's own CA | OpenBao can sign for the fleet, and never holds the fleet CA's key |
+| **At every renewal,** by itself | | |
+| 3. asks for a certificate | cert-manager in `gpu` sends a signing request, with a login that lasts 10 minutes | the private key never leaves `gpu` |
+| 4. mutual TLS | Traefik in `gpu` connects to the hub with the certificate it has now | each side proves who it is |
+| 5. gpu is allowed | the caller check finds `gpu` on the list of OpenBao's `XServiceExport` | any other cluster gets a 403 |
+| 6. signs | OpenBao checks the login and signs. The answer comes back the way the question went | a stolen login of `gpu` gets no certificate for `a` |
+| 7. stores | cert-manager writes it to the Secret `milkydns-cluster-tls` | the same Secret that you filled by hand |
+| 8. used by | Traefik takes the new one within seconds, without a restart | calls go on |
+
+Step 4 needs a certificate that is still valid. Once it has expired, `gpu` cannot renew by itself: [sign one by hand](managed-certificates.md#when-it-breaks), and it goes on from there.
+
+| Signed by | What | Trusted because |
+|-----------|------|-----------------|
+| the fleet CA | the certificate of `a`, and the CA of OpenBao | every cluster trusts the fleet CA |
+| OpenBao | the certificate of `gpu` | the fleet CA signed OpenBao's CA |
+
+**What it touches:** only who signs the certificate of `gpu`. The certificate of `a`, your services, their names and the calls between the clusters stay as they are.
+
+First install what does the work: cert-manager on both clusters, and OpenBao in dev mode on the hub, shared with `gpu`. It takes a minute or two:
+
+```bash
+make e2e-automation
+```
+
+> [!NOTE]
+>
+> Only in this demo, the command also makes a new fleet CA with cert-manager, and signs both certificates by hand with it. A real fleet keeps its fleet CA: see
+> [Move to managed certificates](managed-certificates.md).
+
+The DNS of `gpu` has to forward the fleet's names, as in step 5, so that cert-manager finds OpenBao:
+
+```bash
+GDNS=$(kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.dnsAddress}')
+kubectl --kubeconfig $GPU -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | sed '/^wxops.internal:53 {/,/^}/d' > /tmp/Corefile
+printf '\nwxops.internal:53 {\n    forward . %s\n}\n' "$GDNS" >> /tmp/Corefile
+kubectl --kubeconfig $GPU -n kube-system create cm coredns --from-file=Corefile=/tmp/Corefile --dry-run=client -o yaml | kubectl --kubeconfig $GPU replace -f -
+kubectl --kubeconfig $GPU -n kube-system rollout restart deploy/coredns
+kubectl --kubeconfig $GPU -n kube-system rollout status deploy/coredns --timeout=60s
+```
+
+Let cert-manager take over, and renew at once. `renew.sh` prints what [the guide](managed-certificates.md) explains:
+
+```bash
+kubectl -n openbao wait xserviceexport/openbao --for=condition=Protected --timeout=2m
+hack/e2e/automation/renew.sh gpu http://openbao.openbao.a.wxops.internal milkydns-cluster-tls | kubectl --kubeconfig $GPU apply -f -
+sleep 5
+kubectl --kubeconfig $GPU -n milkydns-system patch certificate milkydns-cluster-tls --subresource=status --type=merge \
+  -p '{"status":{"conditions":[{"type":"Issuing","status":"True","reason":"Moved","message":"renew now","lastTransitionTime":"'$(date -u +%FT%TZ)'"}]}}'
+sleep 20; kubectl --kubeconfig $GPU annotate xcluster gpu look=moved --overwrite > /dev/null; sleep 5
+kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.certificate}{"\n"}'
+kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
+```
+
+Expect `signedBy` to be `openbao-…`, and 200. It lives for one hour here, and is renewed every five minutes: look again later. Now back to the one signed by hand:
+
+```bash
+kubectl --kubeconfig $GPU -n milkydns-system delete certificate milkydns-cluster-tls
+kubectl --kubeconfig $GPU -n milkydns-system create secret tls milkydns-cluster-tls --cert=$C/gpu.crt --key=$C/gpu.key --dry-run=client -o yaml | kubectl --kubeconfig $GPU replace -f -
+sleep 5; kubectl --kubeconfig $GPU annotate xcluster gpu look=back --overwrite > /dev/null; sleep 5
+kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{.status.certificate.signedBy}{"\n"}'
+kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
+```
+
+Expect `wxops fleet CA`, and 200.
+
+## Step 11. Without Gateway API
 
 ```mermaid
 flowchart LR
@@ -487,7 +596,7 @@ kubectl -n milkydns-system get gateway,httproute,ingressroute
 kubectl exec app -- curl -s -o /dev/null -w '%{http_code}\n' http://whoami.demo.gpu.wxops.internal
 ```
 
-## Step 11. Leave the fleet
+## Step 12. Leave the fleet
 
 ```mermaid
 sequenceDiagram
@@ -519,7 +628,7 @@ kubectl --kubeconfig $GPU annotate xcluster gpu look=leave --overwrite > /dev/nu
 kubectl --kubeconfig $GPU get xcluster gpu -o jsonpath='{range .status.conditions[?(@.type=="Joined")]}{.status} {.reason}: {.message}{"\n"}{end}'
 ```
 
-## Step 12. Clean up
+## Step 13. Clean up
 
 ```bash
 kubectl delete pod app --grace-period=0 --force

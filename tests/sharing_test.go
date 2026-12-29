@@ -102,6 +102,7 @@ func TestAPublicIngressIsNotDisturbed(t *testing.T) {
 }
 
 func TestAPublicGatewayOnTheSamePortIsReportedAndCanBeAvoided(t *testing.T) {
+	needsTwoClusters(t)
 	publicSite(t, byGateway)
 	open := func() string { return visit(t, "gateway.example.test") }
 	eventually(t, 30*time.Second, "200 OK", open)

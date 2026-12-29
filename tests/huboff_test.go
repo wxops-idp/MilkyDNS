@@ -8,6 +8,7 @@ import (
 )
 
 func TestWithTheHubOffTheFleetWorksOn(t *testing.T) {
+	needsTwoClusters(t)
 	inFleet(t, "GatewayAPI")
 	revision := field(t, "xcluster/a", ".status.revision")()
 
