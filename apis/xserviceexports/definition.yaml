@@ -1,0 +1,137 @@
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: xserviceexports.wxops.cloud
+spec:
+  group: wxops.cloud
+  scope: Namespaced
+  names:
+    kind: XServiceExport
+    plural: xserviceexports
+    categories: [wxops]
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - {name: Host, type: string, jsonPath: .status.host}
+        - {name: Allowed, type: string, jsonPath: .status.allowed}
+        - {name: Protected, type: string, jsonPath: ".status.conditions[?(@.type=='Protected')].status"}
+        - {name: Available, type: string, jsonPath: ".status.conditions[?(@.type=='Available')].status"}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [serviceRef]
+              description: >-
+                One Service of this namespace, shared with other clusters of the fleet. They call it <name>.<namespace>.<cluster>.<zone>, where <name> is the name
+                of this object. It needs an XCluster with a gateway and routes of kind GatewayAPI, and MilkyDNS's caller check in Traefik.
+              properties:
+                serviceRef:
+                  type: object
+                  required: [port]
+                  description: The Service that answers.
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 63
+                      description: "Its name, in this namespace. The default is the name of this object. Written into: the HTTPRoute."
+                    port:
+                      type: integer
+                      minimum: 1
+                      maximum: 65535
+                      description: "Its port, as the Service has it. HTTP, or gRPC if the port's appProtocol is kubernetes.io/h2c. Written into: the HTTPRoute."
+                allowedClusters:
+                  type: array
+                  maxItems: 100
+                  x-kubernetes-list-type: set
+                  default: []
+                  description: >-
+                    The clusters that may call it, by their names in the XFleet: every workload in them. Empty means nobody. A cluster that is no longer a member is
+                    refused, even if it is listed. Written into: the Middleware of the caller check.
+                  items:
+                    type: string
+                    maxLength: 50
+                    pattern: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+                    description: A cluster's name.
+                extensionRefs:
+                  type: array
+                  maxItems: 10
+                  default: []
+                  description: >-
+                    The gateway's own objects in this namespace, such as a rate limit, applied in this order to calls that the caller check let in. Written into: the
+                    HTTPRoute, after the caller check.
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      group:
+                        type: string
+                        default: traefik.io
+                        enum: [traefik.io]
+                        description: Its API group.
+                      kind:
+                        type: string
+                        default: Middleware
+                        enum: [Middleware]
+                        description: Its kind.
+                      name:
+                        type: string
+                        maxLength: 253
+                        description: Its name, in this namespace.
+                isolation:
+                  type: object
+                  description: >-
+                    Closes the Service's pods to everybody in this cluster but the gateway and the callers of allowFrom. Without it, sharing the Service changes
+                    nothing for local callers. It needs a network that enforces NetworkPolicy. Written into: a NetworkPolicy.
+                  properties:
+                    allowFrom:
+                      type: array
+                      maxItems: 20
+                      default: []
+                      description: Who else may reach the pods, on every port. Remember monitoring.
+                      items:
+                        type: object
+                        x-kubernetes-validations:
+                          - rule: has(self.podSelector) || has(self.namespaceSelector)
+                            message: "give a podSelector, a namespaceSelector, or both"
+                        properties:
+                          podSelector:
+                            type: object
+                            description: Pods with these labels, in this namespace, or in the namespaces selected beside it.
+                            properties:
+                              matchLabels:
+                                type: object
+                                maxProperties: 10
+                                additionalProperties: {type: string}
+                                description: Labels that all have to match. None means every pod.
+                          namespaceSelector:
+                            type: object
+                            description: Every pod of the namespaces with these labels, or those selected beside it.
+                            properties:
+                              matchLabels:
+                                type: object
+                                maxProperties: 10
+                                additionalProperties: {type: string}
+                                description: Labels that all have to match. None means every namespace.
+            status:
+              type: object
+              properties:
+                host:
+                  type: string
+                  description: The name other clusters call, over plain HTTP from their pods.
+                allowed:
+                  type: array
+                  description: "The clusters that are let in now: those of allowedClusters that are members."
+                  items:
+                    type: string
+                    description: A cluster's name.
+                ignored:
+                  type: array
+                  description: "Those of allowedClusters that are not let in: not a member, or this cluster itself."
+                  items:
+                    type: string
+                    description: A cluster's name.

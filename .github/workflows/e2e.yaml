@@ -1,4 +1,5 @@
-# Every pull request and push to main, and every release: the project on a kind control plane (make run), then every end-to-end test.
+# Every pull request and push to main, and every release: each kind on one kind cluster (make run). Calls between two real clusters, and moving to
+# managed certificates, are tested by `make e2e` on a developer's machine: CONTRIBUTING.md, Releasing.
 name: E2E
 
 on:
@@ -36,6 +37,7 @@ jobs:
         run: make run
       - name: Every API's CRD is valid, CEL cost included
         run: make crd-check
-      # Install what your kinds need here (a make target per tool), before the tests.
+      - name: Traefik, a load balancer and a certificate
+        run: make e2e-basic-setup
       - name: End-to-end tests
-        run: make e2e
+        run: make e2e-basic

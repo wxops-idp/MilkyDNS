@@ -1,0 +1,30 @@
+# On the hub, which is also cluster "a": the list, and its own membership. 198.51.100.10 is the address of its own Traefik.
+apiVersion: wxops.cloud/v1alpha1
+kind: XFleet
+metadata:
+  name: wxops
+spec:
+  zone: wxops.internal
+  trustDomain: wxops.internal
+  clusters:
+    - name: a
+      gateway:
+        address: 198.51.100.10
+    - name: gpu
+      gateway:
+        address: 203.0.113.20
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XCluster
+metadata:
+  name: a
+spec:
+  hub:
+    host: fleet.wxops.internal
+    address: 198.51.100.10
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik

@@ -1,0 +1,16 @@
+# On the hub: two clusters belong together. "a" only calls others; "gpu" also shares services, so the others need its address.
+apiVersion: wxops.cloud/v1alpha1
+kind: XFleet
+metadata:
+  name: wxops
+spec:
+  zone: wxops.internal
+  trustDomain: wxops.internal
+  clusters:
+    - name: a
+    - name: gpu
+      gateway:
+        address: 203.0.113.20
+  gatewayServiceRef:
+    namespace: traefik
+    name: traefik

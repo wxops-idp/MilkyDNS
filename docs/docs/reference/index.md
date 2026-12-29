@@ -17,4 +17,10 @@ The same descriptions are in the cluster:
 kubectl explain <kind>.spec --recursive
 ```
 
-<!-- One line per kind, as it lands: a bold link to its page (as in the guides index), then what it is. -->
+| Kind | What it is | Written by |
+|------|------------|------------|
+| [**XFleet**](xfleet.md) | which clusters belong together | the platform team, once, on the hub |
+| [**XCluster**](xcluster.md) | one cluster's membership | the platform team, once in every cluster |
+| [**XServiceExport**](xserviceexport.md) | one Service, shared with the clusters named | the platform team, for each Service to share |
+
+[Labels, annotations and names](labels.md) lists what these kinds put into a cluster.

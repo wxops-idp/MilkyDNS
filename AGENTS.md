@@ -12,7 +12,7 @@ Rules:
 2. A new kind is: write `definition.yaml` → `crossplane composition generate` → `crossplane function generate <name> <composition> --language go|python|kcl`
    (the language must be listed in `crossplane-project.yaml`'s `spec.schemas.languages`), plus one example, one e2e test and one doc page. Nothing else.
    `composition generate` adds a `function-auto-ready` step and dependency: remove both if the function sets readiness itself. Then, by language:
-   - **Go**: `go mod edit -go=1.26.0 -toolchain=go1.26.11`, then `make vuln`, and `go get <module>@<fixed version>` for each module it names.
+   - **Go**: `go mod edit -go=1.26.0 -toolchain=go1.26.12`, then `make vuln`, and `go get <module>@<fixed version>` for each module it names.
    - **Python**: add `tests/test_fn.py` (pytest); `ruff.toml` is the style.
    - **KCL**: logic in a `lib/` package tested by `lib/*_test.k`; `main.k` only reads `option("params")`; drop the generator's unused imports.
 3. Read [`development-docs/`](development-docs/README.md) before proposing work: decisions are ADRs, multi-PR plans are RFCs; the next step is in the RFC

@@ -1,0 +1,91 @@
+# Cluster a, the caller, with Traefik's IngressRoute: replaces every Gateway API object of a.yaml.
+# A standard Ingress cannot do this: its wildcard covers one part of a name, and <service>.<namespace> is two.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: peer-gpu
+  namespace: traefik
+spec:
+  serverName: gw.gpu.wxops.internal
+  rootCAs:
+    - configMap: fleet-ca
+  certificatesSecrets:
+    - cluster-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: peer-gpu
+  namespace: traefik
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^[a-z0-9.-]+\.gpu\.wxops\.internal$`)
+      services:
+        - name: peer-gpu
+          port: 443
+          scheme: https
+          serversTransport: peer-gpu
+---
+# The same address, expected to prove another name.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: peer-impostor
+  namespace: traefik
+spec:
+  serverName: gw.bank.wxops.internal
+  rootCAs:
+    - configMap: fleet-ca
+  certificatesSecrets:
+    - cluster-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: peer-impostor
+  namespace: traefik
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: HostRegexp(`^[a-z0-9.-]+\.bank\.wxops\.internal$`)
+      services:
+        - name: peer-impostor
+          port: 443
+          scheme: https
+          serversTransport: peer-impostor
+---
+# The way in: the gateway's own name asks for a fleet certificate, and leads nowhere.
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata:
+  name: fleet
+  namespace: traefik
+spec:
+  clientAuth:
+    clientAuthType: RequireAndVerifyClientCert
+    secretNames:
+      - fleet-ca
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: gateway-name
+  namespace: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`gw.gpu.wxops.internal`)
+      services:
+        - name: noop@internal
+          kind: TraefikService
+  tls:
+    secretName: gateway-tls
+    options:
+      name: fleet

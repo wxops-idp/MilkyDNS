@@ -1,0 +1,5 @@
+# Where MilkyDNS keeps its own objects. It comes first, because a cluster's certificate is stored here before its XCluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: milkydns-system

@@ -1,0 +1,20 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xclusters.wxops.cloud
+spec:
+  compositeTypeRef:
+    apiVersion: wxops.cloud/v1alpha1
+    kind: XCluster
+  mode: Pipeline
+  pipeline:
+  - functionRef:
+      name: wxops-idp-milkydnsfn-cluster
+    step: fn-cluster
+    credentials:
+    - name: cluster-tls
+      source: Secret
+      secretRef:
+        namespace: milkydns-system
+        name: milkydns-cluster-tls
+      resolvePolicy: Optional   # the function runs without it, to say that it is missing

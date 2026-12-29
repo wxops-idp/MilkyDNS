@@ -1,0 +1,105 @@
+# In cluster gpu: two applications, and what of them is shared. Nothing is, until gpu has joined the fleet with its XCluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami
+  namespace: demo
+spec:
+  selector:
+    matchLabels:
+      app: whoami
+  template:
+    metadata:
+      labels:
+        app: whoami
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami
+  namespace: demo
+spec:
+  selector:
+    app: whoami
+  ports:
+    - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grpc
+  namespace: demo
+spec:
+  selector:
+    matchLabels:
+      app: grpc
+  template:
+    metadata:
+      labels:
+        app: grpc
+    spec:
+      containers:
+        - name: grpc
+          image: registry.k8s.io/e2e-test-images/agnhost:2.53
+          args:
+            - grpc-health-checking
+          ports:
+            - containerPort: 5000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grpc
+  namespace: demo
+spec:
+  selector:
+    app: grpc
+  ports:
+    - port: 5000
+      appProtocol: kubernetes.io/h2c
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: whoami
+  namespace: demo
+spec:
+  serviceRef:
+    name: whoami
+    port: 80
+  allowedClusters:
+    - a
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: private
+  namespace: demo
+spec:
+  serviceRef:
+    name: whoami
+    port: 80
+  allowedClusters: []
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: grpc
+  namespace: demo
+spec:
+  serviceRef:
+    name: grpc
+    port: 5000
+  allowedClusters:
+    - a

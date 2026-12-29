@@ -42,6 +42,11 @@ jobs:
         run: |
           echo "PROJECT=$(awk '/^  name:/ { print $2; exit }' crossplane-project.yaml)" >> "$GITHUB_ENV"
           echo "PACKAGE=$(awk '/^  repository:/ { print $2; exit }' crossplane-project.yaml)" >> "$GITHUB_ENV"
+      - name: fn-fleet names the fleet server's image by this version (make release writes it)
+        run: |
+          SERVER="$PACKAGE-fleet-server:$VERSION"
+          grep -q "\"$SERVER\"" functions/fn-fleet/fleet.go || { echo "::error::functions/fn-fleet/fleet.go does not name $SERVER"; exit 1; }
+          echo "SERVER=$SERVER" >> "$GITHUB_ENV"
       - name: Release notes
         uses: orhun/git-cliff-action@v4
         with:
@@ -64,10 +69,15 @@ jobs:
         run: |
           crossplane project build
           crossplane project push --tag "$VERSION"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push the fleet server's image, which fn-fleet names by this version
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 --push -t "$SERVER" components/fleet-server
       - uses: sigstore/cosign-installer@v3
-      - name: Sign the Configuration and every function it pins
+      - name: Sign the Configuration, every function it pins and the fleet server
         run: |
           cosign sign --yes "$PACKAGE:$VERSION"
+          cosign sign --yes "$SERVER"
           for ref in $(make -s package-refs); do cosign sign --yes "$ref"; done
       - name: Publish the GitHub release
         env:

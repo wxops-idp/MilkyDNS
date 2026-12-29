@@ -1,0 +1,6 @@
+# Traefik on gpu, on top of deploy/traefik/callercheck.yaml: behind a LoadBalancer.
+gateway:
+  enabled: false
+service:
+  spec:
+    type: LoadBalancer

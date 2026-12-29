@@ -15,10 +15,12 @@ curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_V
 1. **Change an API** in `apis/<plural>/definition.yaml`, then `make build` to regenerate the Go bindings in `schemas/` (never edit those by hand), and
    `make reference` to regenerate its page's tables. Give every field a `description`: what it is, then `Written into:` where the value ends up.
    `pre-commit install` once, and each commit checks it; `make reference-check` runs the same check by hand.
-2. **Change behaviour** in `functions/<name>/`, with a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
+2. **Change behaviour** in `functions/<name>/`, which run inside Crossplane and create the objects, or in `components/<name>/`, which run in the clusters:
+   the fleet server on the hub, and the caller check inside Traefik (then also `make traefik-values`). Add a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
    `make test`, `make lint`.
-3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; `make e2e` runs the end-to-end tests
-   against it; `make stop`.
+3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; then `make e2e-basic-setup` and
+   `make e2e-basic` test every kind on this one cluster, as GitHub does; `make e2e-clean` and `make stop`. For calls between clusters or certificates, use two clusters:
+   [hack/e2e](hack/e2e/README.md).
 4. **Document it** on the kind's page in `docs/docs/reference/`; preview with `make docs-serve`.
 
 A new kind follows the same steps with the CLI's generators — see [AGENTS.md](AGENTS.md), rule 2.
@@ -31,8 +33,10 @@ without installing anything.
 
 ## Releasing
 
-Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z` and the
-`CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed:
+Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z`, the fleet server's image and the
+`CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed.
+
+**First, `make e2e` on two clusters, on your own machine.** GitHub tests on one cluster only, so nothing else shows that clusters still call each other. Then:
 
 ```bash
 make release-notes VERSION=v0.1.0   # preview the notes, written from the Conventional Commits since the last tag
@@ -44,7 +48,7 @@ For highlights, breaking changes and upgrade steps, write [`release-notes/vX.Y.Z
 breaking change; it opens the GitHub release, above the changelog. `make release` commits it in the release commit, together with `CHANGELOG.md`
 and any change under `docs/` and `development-docs/`; commit everything else first.
 
-GHCR creates new packages as private: make the Configuration and its `milkydns_fn-*` function packages public after the first release.
+GHCR creates new packages as private: make the Configuration, its `milkydns_fn-*` function packages and `milkydns-fleet-server` public after the first release.
 
 ## Commits and pull requests
 

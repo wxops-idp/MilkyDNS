@@ -1,0 +1,6 @@
+# On top of deploy/traefik/callercheck.yaml, which loads the plugin.
+gateway:
+  enabled: false
+service:
+  spec:
+    type: NodePort

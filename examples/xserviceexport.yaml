@@ -1,0 +1,11 @@
+# In cluster "gpu", in the namespace of the Service: cluster "a" may call the Service vllm, at vllm.ai-suite.gpu.wxops.internal.
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: vllm
+  namespace: ai-suite
+spec:
+  serviceRef:
+    port: 8000
+  allowedClusters:
+    - a
