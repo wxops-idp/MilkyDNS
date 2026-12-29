@@ -43,6 +43,9 @@ func manifest(apiVersion, kind, spec string) string {
 func TestNobodyGetsAroundTheCallerCheck(t *testing.T) {
 	inFleet(t, "GatewayAPI")
 	apply(t, team)
+	eventually(t, 30*time.Second, "yes", func() string {
+		return strings.TrimSpace(asTeam("", "auth", "can-i", "patch", "gateways.gateway.networking.k8s.io", "-n", "milkydns-system"))
+	})
 	eventually(t, time.Minute, "All", field(t, "gateway/milkydns-cluster -n milkydns-system", ".spec.listeners[?(@.name=='members')].allowedRoutes.namespaces.from"))
 
 	const gw, tr, net = "gateway.networking.k8s.io/v1", "traefik.io/v1alpha1", "networking.k8s.io/v1"
@@ -85,12 +88,15 @@ func TestNobodyGetsAroundTheCallerCheck(t *testing.T) {
 	// A fleet name claimed elsewhere is not served to the fleet: Traefik does not mix it with the fleet's own TLS settings.
 	apply(t, manifest(tr, "IngressRoute", "{entryPoints: [websecure], routes: [{kind: Rule, match: 'Host(`steal.demo.a.wxops.internal`)', "+
 		"services: [{kind: TraefikService, name: api@internal}]}], tls: {}}"))
-	time.Sleep(3 * time.Second)
-	if rsp, err := as(t, "b", read(t, "hub.address")).Do(request(t, "https://gw.a.wxops.internal", "steal.demo.a.wxops.internal")); err != nil || rsp.StatusCode != 421 {
-		t.Errorf("a fleet name claimed by an IngressRoute: %v, %v; want 421", rsp, err)
-	} else {
+	time.Sleep(3 * time.Second) // Traefik must have seen it, or its refusal proves nothing
+	eventually(t, 30*time.Second, "421 Misdirected Request", func() string {
+		rsp, err := as(t, "b", read(t, "hub.address")).Do(request(t, "https://gw.a.wxops.internal", "steal.demo.a.wxops.internal"))
+		if err != nil {
+			return err.Error()
+		}
 		_ = rsp.Body.Close()
-	}
+		return rsp.Status
+	})
 
 	const generated = "this object is generated"
 	in := func(args ...string) string { return asTeam("", append([]string{"-n", "milkydns-system"}, args...)...) }

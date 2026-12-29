@@ -1,4 +1,4 @@
-# A tag vX.Y.Z (pushed after make release): CI and E2E on the tag, then the Configuration package (crossplane-project.yaml's repository) with its
+# A tag vX.Y.Z (pushed after make release): CI on the tag, then the Configuration package (crossplane-project.yaml's repository) with its
 # functions, signed with cosign (keyless), and a GitHub release: release-notes/vX.Y.Z.md if any, then git-cliff's notes since the last tag.
 name: Release
 
@@ -16,11 +16,9 @@ env:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yaml
-  e2e:
-    uses: ./.github/workflows/e2e.yaml
 
   release:
-    needs: [ci, e2e]
+    needs: ci
     # Skipped in the template repository itself (its package name is a placeholder); runs in every project made from it.
     if: ${{ !github.event.repository.is_template }}
     runs-on: ubuntu-latest

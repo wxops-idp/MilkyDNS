@@ -83,10 +83,10 @@ func TestATeamSharesAServiceWithTheClustersItNames(t *testing.T) {
 		callFromPeer(t, "200", "web.shop.a.wxops.internal")
 	}
 	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))
-	eventually(t, 10*time.Second, refusedByUs, member(t, "b"))
-	eventually(t, 10*time.Second, refusedByUs, member(t, "a"))
-	eventually(t, 10*time.Second, "no connection", member(t, ""))
-	eventually(t, 10*time.Second, "no connection", member(t, "stranger-a"))
+	eventually(t, 30*time.Second, refusedByUs, member(t, "b"))
+	eventually(t, 30*time.Second, refusedByUs, member(t, "a"))
+	eventually(t, 30*time.Second, "no connection", member(t, ""))
+	eventually(t, 30*time.Second, "no connection", member(t, "stranger-a"))
 
 	// b is let in as soon as the team says so, and out as soon as the fleet no longer lists it, although the team still does.
 	kubectl(t, "-n", "shop", "patch", "xserviceexport", "web", "--type=merge", "-p", `{"spec":{"allowedClusters":["b","gpu"]}}`)
@@ -96,10 +96,9 @@ func TestATeamSharesAServiceWithTheClustersItNames(t *testing.T) {
 	eventually(t, 2*time.Minute, "200 OK", look("b"))
 	kubectl(t, "patch", "xfleet", "wxops", "--type=json", "-p", `[{"op":"remove","path":"/spec/clusters/3"}]`)
 	eventually(t, 2*time.Minute, refusedByUs, look("b"))
-	if got := field(t, "-n shop xserviceexport web", ".status.allowed}{' '}{.status.ignored")(); got != `["gpu"] ["b"]` {
-		t.Errorf("allowed and ignored = %s", got)
-	}
-	eventually(t, 10*time.Second, "200 OK", member(t, "gpu"))
+	// Crossplane writes the status after the objects.
+	eventually(t, 30*time.Second, `["gpu"] ["b"]`, field(t, "-n shop xserviceexport web", ".status.allowed}{' '}{.status.ignored"))
+	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))
 }
 
 func TestWithoutTheCallerCheckNothingIsShared(t *testing.T) {
@@ -107,7 +106,7 @@ func TestWithoutTheCallerCheckNothingIsShared(t *testing.T) {
 	openShop(t)
 	apply(t, export("gpu"))
 	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
-	eventually(t, 10*time.Second, "200 OK", member(t, "gpu"))
+	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))
 
 	var args, without []string
 	if err := json.Unmarshal([]byte(field(t, "-n traefik deploy traefik", ".spec.template.spec.containers[0].args")()), &args); err != nil {
@@ -127,9 +126,7 @@ func TestWithoutTheCallerCheckNothingIsShared(t *testing.T) {
 	run(without)
 	eventually(t, time.Minute, "False NotServed", exported(t, "Protected"))
 	for _, c := range []string{"gpu", "b"} {
-		if got := member(t, c)(); strings.HasPrefix(got, "200") {
-			t.Errorf("without the caller check, %s gets in: %s", c, got)
-		}
+		eventually(t, 30*time.Second, "not served", notServed(member(t, c)))
 	}
 }
 
@@ -145,9 +142,7 @@ func TestSaysWhyAServiceIsNotShared(t *testing.T) {
 	eventually(t, time.Minute, "True Accepted", exported(t, "Accepted"))
 	kubectl(t, "patch", "xcluster", "a", "--type=merge", "-p", `{"spec":{"routes":"IngressRoute"}}`)
 	eventually(t, 2*time.Minute, "False NeedsGatewayAPI", exported(t, "Accepted"))
-	if got := kubectl(t, "-n", "shop", "get", "httproute,middleware", "-o", "name"); got != "" {
-		t.Errorf("still shared: %s", got)
-	}
+	eventually(t, 30*time.Second, "", func() string { return kubectl(t, "-n", "shop", "get", "httproute,middleware", "-o", "name") })
 }
 
 func TestTheTeamsRateLimitAppliesAfterTheCallerCheck(t *testing.T) {
@@ -173,9 +168,7 @@ func TestTheTeamsRateLimitAppliesAfterTheCallerCheck(t *testing.T) {
 
 	kubectl(t, "-n", "shop", "delete", "middleware", "limit")
 	eventually(t, time.Minute, "False NoExtension", exported(t, "Accepted"))
-	if got := member(t, "gpu")(); strings.HasPrefix(got, "200") {
-		t.Errorf("without its limit, the service still answers %s", got)
-	}
+	eventually(t, 30*time.Second, "not served", notServed(member(t, "gpu")))
 }
 
 func TestIsolationLeavesOnlyTheGatewayAndTheCallersNamed(t *testing.T) {

@@ -16,11 +16,8 @@ func TestWithoutItsXClusterNothingIsSharedAndItComesBackWithIt(t *testing.T) {
 
 	kubectl(t, "delete", "xcluster", "a", "--cascade=foreground", "--timeout=90s")
 	eventually(t, time.Minute, "False NoCluster", exported(t, "Accepted"))
-	eventually(t, 10*time.Second, "404 Not Found", member(t, "gpu")) // Traefik loads a change within about 2 seconds
-	t.Logf("a member gets: %s; a pod's call out: %s", member(t, "gpu")(), code(t, "whoami.demo.bank"))
-	if got := code(t, "whoami.demo.bank"); got != "000" {
-		t.Errorf("a fleet name still resolves, and gets %s", got)
-	}
+	eventually(t, 30*time.Second, "404 Not Found", member(t, "gpu"))                        // Traefik loads a change within about 2 seconds
+	eventually(t, time.Minute, "000", func() string { return code(t, "whoami.demo.bank") }) // the cluster's DNS remembers an answer for 30 seconds
 
 	apply(t, xcluster(t, "a", "GatewayAPI"))
 	eventually(t, 3*time.Minute, "True Refuses", exported(t, "Protected"))
