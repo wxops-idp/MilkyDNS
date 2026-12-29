@@ -10,7 +10,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"; umask 077
 hack/e2e/certs.sh "$OUT/certs"
 curl -sfL https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml -o "$OUT/gateway-api.yaml"
 IMAGE=$(sed -n 's/^\timage *= "\(.*\)"$/\1/p' functions/fn-fleet/fleet.go)   # the fleet server's, under the name fn-fleet uses: nothing is pulled
-docker build -q -t "$IMAGE" images/fleet-server >/dev/null
+docker build -q -t "$IMAGE" components/fleet-server >/dev/null
 
 # The CLI makes the cluster it runs current: go back to the one that was.
 WAS=$(kubectl config current-context 2>/dev/null || true)

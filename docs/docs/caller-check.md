@@ -61,7 +61,7 @@ spec:
         - a
 ```
 
-The whole plugin is [one Go file]({{ site.repo_url }}/blob/main/plugins/callercheck/callercheck.go) of about 60 lines, with no dependency.
+The whole plugin is [one Go file]({{ site.repo_url }}/blob/main/components/callercheck/callercheck.go) of about 60 lines, with no dependency.
 
 ## What any gateway must do
 

@@ -11,7 +11,7 @@ a shell, packages and features that this job does not need, and every one of the
 
 ## Decision
 
-`images/fleet-server` is a Go program with the standard library only. It answers `GET /fleet.json` and `/healthz`, and refuses everything else. It does not list, write,
+`components/fleet-server` is a Go program with the standard library only. It answers `GET /fleet.json` and `/healthz`, and refuses everything else. It does not list, write,
 redirect or log what callers send. Traefik in front of it asks for the fleet certificate.
 
 **It can do nothing else, even if it is taken over:**

@@ -1,12 +1,12 @@
-"""Write deploy/traefik/callercheck.yaml: Helm values that load the caller check's source, plugins/callercheck, into Traefik."""
+"""Write deploy/traefik/callercheck.yaml: Helm values that load the caller check's source, components/callercheck, into Traefik."""
 import pathlib
 import sys
 
-SOURCE = pathlib.Path("plugins/callercheck")
+SOURCE = pathlib.Path("components/callercheck")
 TARGET = pathlib.Path("deploy/traefik/callercheck.yaml")
 HEAD = """# What Traefik needs in a cluster that shares services: the caller check (ADR-004) and Gateway API. Add it to your own values:
 #   helm upgrade traefik traefik --repo https://traefik.github.io/charts -n traefik -f your-values.yaml -f callercheck.yaml
-# Generated from plugins/callercheck by `make traefik-values`: do not edit.
+# Generated from components/callercheck by `make traefik-values`: do not edit.
 providers:
   kubernetesGateway:
     enabled: true

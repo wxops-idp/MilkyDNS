@@ -40,7 +40,7 @@ It is the one exception to "MilkyDNS ships no proxy code" ([ADR-002](002-l7-only
 **Every cluster that exports a service must load the plugin into its Traefik.** Clusters that only call others need nothing.
 
 - The platform team does it once: `deploy/traefik/callercheck.yaml` is added to Traefik's Helm values, and Traefik restarts. The file is generated from
-  `plugins/callercheck`. MilkyDNS documents it and never does it silently.
+  `components/callercheck`. MilkyDNS documents it and never does it silently.
 - No export is ready until the plugin has refused a call that it must refuse: the function calls every export with this cluster's own certificate, which is never on the
   list. The refusal carries a header, `X-Milkydns-Refused`, so it is not mistaken for one of the application.
 - After that, a change to `allowedClusters` needs no restart.
