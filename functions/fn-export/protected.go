@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// refusedHeader is what plugins/callercheck puts on a refusal, so that it is not mistaken for one of the application.
+// refusedHeader is what components/callercheck puts on a refusal, so that it is not mistaken for one of the application.
 const refusedHeader = "X-Milkydns-Refused"
 
 // protected calls an export as this cluster, which is never on its list, and wants to be refused: only that proves that the caller check is there.

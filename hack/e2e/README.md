@@ -18,7 +18,7 @@
 
 To explore by hand: [Try it on your machine](../../docs/docs/guides/try-it-locally.md).
 
-Kubeconfigs, certificates and both gateways' addresses are left in `_output/e2e`.
+Kubeconfigs, certificates and both gateways' addresses are left in `_output/e2e`. The tests use only those clusters, whatever kubectl's current context is.
 
 **Managed certificates:** `make e2e-automation`, before a cluster joins, adds cert-manager and OpenBao. The fleet still starts with certificates signed by hand, because
 that is where every user begins; `automation/renew.sh` prints what moves one cluster. OpenBao runs in dev mode: in memory, with the token `root`, and any cluster that may

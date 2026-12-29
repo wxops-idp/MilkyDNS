@@ -2,10 +2,10 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directory: /images/fleet-server
+    directory: /components/fleet-server
     schedule: {interval: weekly}
   - package-ecosystem: gomod
-    directories: ["/functions/*", "/images/*", "/plugins/*", "/tests"]
+    directories: ["/functions/*", "/components/*", "/tests"]
     schedule: {interval: weekly}
   - package-ecosystem: github-actions
     directory: /

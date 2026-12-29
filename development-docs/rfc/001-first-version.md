@@ -153,7 +153,7 @@ One commit per step, in this order.
 
 | Step | Builds | Settles |
 |---|---|---|
-| 2.1 | `plugins/callercheck`, and `deploy/traefik/callercheck.yaml` generated from it | how the plugin reaches a Traefik that runs already |
+| 2.1 | `components/callercheck`, and `deploy/traefik/callercheck.yaml` generated from it | how the plugin reaches a Traefik that runs already |
 | 2.2 | In `fn-cluster`: the admission policy; only then does the gateway accept routes of other namespaces | does asking RBAC "may you?" work, and do Kubernetes' own controllers pass? |
 | 2.3 | `XServiceExport` and `fn-export`: the route, the caller check, the call that must be refused | can a green status prove the protection? |
 | 2.4 | Both clusters share and call, with exports made by the kind instead of by hand | |

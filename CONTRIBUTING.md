@@ -15,7 +15,8 @@ curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_V
 1. **Change an API** in `apis/<plural>/definition.yaml`, then `make build` to regenerate the Go bindings in `schemas/` (never edit those by hand), and
    `make reference` to regenerate its page's tables. Give every field a `description`: what it is, then `Written into:` where the value ends up.
    `pre-commit install` once, and each commit checks it; `make reference-check` runs the same check by hand.
-2. **Change behaviour** in `functions/<name>/`, with a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
+2. **Change behaviour** in `functions/<name>/`, which run inside Crossplane and create the objects, or in `components/<name>/`, which run in the clusters:
+   the fleet server on the hub, and the caller check inside Traefik (then also `make traefik-values`). Add a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
    `make test`, `make lint`.
 3. **Try it**: `make run` builds everything and installs it on a local control plane, with every `deploy/*.yaml`; then `make e2e-basic-setup` and
    `make e2e-basic` test every kind on this one cluster, as GitHub does; `make e2e-clean` and `make stop`. For calls between clusters or certificates, use two clusters:

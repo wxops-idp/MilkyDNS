@@ -69,7 +69,7 @@ jobs:
         run: |
           SERVER="$PACKAGE-fleet-server:$VERSION"
           grep -q "\"$SERVER\"" functions/fn-fleet/fleet.go || { echo "::error::functions/fn-fleet/fleet.go does not name $SERVER"; exit 1; }
-          docker buildx build --platform linux/amd64,linux/arm64 --push -t "$SERVER" images/fleet-server
+          docker buildx build --platform linux/amd64,linux/arm64 --push -t "$SERVER" components/fleet-server
           echo "SERVER=$SERVER" >> "$GITHUB_ENV"
       - uses: sigstore/cosign-installer@v3
       - name: Sign the Configuration, every function it pins and the fleet server

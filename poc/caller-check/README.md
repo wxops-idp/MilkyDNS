@@ -10,7 +10,7 @@
 Needs Docker, kind, helm, kubectl, openssl and Go. It takes about a minute, on a temporary kind cluster with its own kubeconfig.
 
 ```bash
-(cd ../../plugins/callercheck && go test ./...)   # the rules alone, no cluster
+(cd ../../components/callercheck && go test ./...)   # the rules alone, no cluster
 ./run.sh                       # everything, through a real Traefik
 KEEP=1 ./run.sh                # the same, and keeps the cluster to explore
 ```
@@ -74,9 +74,9 @@ Measured once by hand, not part of `run.sh`:
 
 | File | What it is |
 |---|---|
-| `../../plugins/callercheck/callercheck.go` | the plugin: read the certificate's name, look it up in the list |
-| `../../plugins/callercheck/callercheck_test.go` | the rules, one test name each |
-| `../../plugins/callercheck/.traefik.yml` | the manifest Traefik needs to load it |
+| `../../components/callercheck/callercheck.go` | the plugin: read the certificate's name, look it up in the list |
+| `../../components/callercheck/callercheck_test.go` | the rules, one test name each |
+| `../../components/callercheck/.traefik.yml` | the manifest Traefik needs to load it |
 | `certs.sh` | the fleet CA, a stranger's CA, and one certificate per caller |
 | `../../deploy/traefik/callercheck.yaml` | the plugin as Helm values: `make traefik-values` after a change |
 | `values.yaml` | the rest of Traefik's install configuration |
