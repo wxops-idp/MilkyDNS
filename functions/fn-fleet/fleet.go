@@ -17,7 +17,7 @@ const (
 	tlsSecret = "milkydns-cluster-tls" // the hub's own certificate, ADR-007
 	caName    = "milkydns-fleet-ca"    // the fleet CA, ADR-007
 	path      = "/fleet.json"          // where the list is served
-	image     = "ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0"
+	image     = "ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0-rc.1"
 )
 
 // File is what every cluster pulls. fn-cluster reads it: testdata/fleet.json is the contract between the two.
