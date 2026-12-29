@@ -36,7 +36,8 @@ without installing anything.
 Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z`, the fleet server's image and the
 `CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed.
 
-A release runs no end-to-end test again: that belongs to the change ([below](#commits-and-pull-requests)). `main` must be green. Then:
+A release runs no end-to-end test again: that belongs to the change ([below](#commits-and-pull-requests)). `main` must be green. Never write `[skip ci]` in its commit: that skips the
+Release workflow too. Then:
 
 ```bash
 make release-notes VERSION=v0.1.0   # preview the notes, written from the Conventional Commits since the last tag
