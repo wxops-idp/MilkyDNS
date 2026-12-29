@@ -168,7 +168,7 @@ func bothWays(t *testing.T, routes string) {
 	needsTwoClusters(t)
 	inFleet(t, routes)
 	if routes == "GatewayAPI" { // only then can a share
-		apply(t, shop)
+		openShop(t)
 		apply(t, export("gpu"))
 		eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
 		callFromPeer(t, "200", "web.shop.a.wxops.internal")

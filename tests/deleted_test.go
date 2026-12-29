@@ -9,8 +9,7 @@ import (
 
 func TestWithoutItsXClusterNothingIsSharedAndItComesBackWithIt(t *testing.T) {
 	inFleet(t, "GatewayAPI")
-	apply(t, shop)
-	kubectl(t, "-n", "shop", "wait", "pod/web", "--for=condition=Ready", "--timeout=3m")
+	openShop(t)
 	apply(t, export("gpu"))
 	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
 	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))

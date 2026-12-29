@@ -29,6 +29,13 @@ metadata: {name: web, namespace: shop}
 spec: {selector: {app: web}, ports: [{port: 80}]}
 `
 
+// openShop starts the shop, and waits until its pod can answer: shared any sooner, Traefik would have nobody to send a caller to, and answer 503.
+func openShop(t *testing.T) {
+	t.Helper()
+	apply(t, shop)
+	eventually(t, 3*time.Minute, "true", field(t, "-n shop endpointslice -l kubernetes.io/service-name=web", ".items[*].endpoints[*].conditions.ready"))
+}
+
 // export shares the shop's Service with some clusters.
 func export(allowed string) string {
 	return "apiVersion: wxops.cloud/v1alpha1\nkind: XServiceExport\nmetadata: {name: web, namespace: shop}\nspec:\n  serviceRef: {port: 80}\n  allowedClusters: [" + allowed + "]\n"
@@ -64,7 +71,7 @@ const refusedByUs = "403 Forbidden caller-check"
 func TestATeamSharesAServiceWithTheClustersItNames(t *testing.T) {
 	inFleet(t, "GatewayAPI")
 	kubectl(t, "patch", "xfleet", "wxops", "--type=json", "-p", `[{"op":"add","path":"/spec/clusters/-","value":{"name":"b"}}]`)
-	apply(t, shop)
+	openShop(t)
 	apply(t, export("gpu"))
 	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
 	eventually(t, time.Minute, "True Ready", exported(t, "Available"))
@@ -97,7 +104,7 @@ func TestATeamSharesAServiceWithTheClustersItNames(t *testing.T) {
 
 func TestWithoutTheCallerCheckNothingIsShared(t *testing.T) {
 	inFleet(t, "GatewayAPI")
-	apply(t, shop)
+	openShop(t)
 	apply(t, export("gpu"))
 	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
 	eventually(t, 10*time.Second, "200 OK", member(t, "gpu"))
@@ -127,7 +134,7 @@ func TestWithoutTheCallerCheckNothingIsShared(t *testing.T) {
 }
 
 func TestSaysWhyAServiceIsNotShared(t *testing.T) {
-	apply(t, shop)
+	openShop(t)
 	apply(t, export("gpu"))
 	eventually(t, time.Minute, "False NoCluster", exported(t, "Accepted"))
 	inFleet(t, "GatewayAPI")
@@ -145,7 +152,7 @@ func TestSaysWhyAServiceIsNotShared(t *testing.T) {
 
 func TestTheTeamsRateLimitAppliesAfterTheCallerCheck(t *testing.T) {
 	inFleet(t, "GatewayAPI")
-	apply(t, shop)
+	openShop(t)
 	apply(t, "apiVersion: traefik.io/v1alpha1\nkind: Middleware\nmetadata: {name: limit, namespace: shop}\nspec: {rateLimit: {average: 1, period: 1m, burst: 3}}\n")
 	apply(t, strings.TrimSpace(export("gpu"))+"\n  extensionRefs: [{name: limit}]\n")
 	eventually(t, 2*time.Minute, "True Refuses", exported(t, "Protected"))
@@ -173,7 +180,7 @@ func TestTheTeamsRateLimitAppliesAfterTheCallerCheck(t *testing.T) {
 
 func TestIsolationLeavesOnlyTheGatewayAndTheCallersNamed(t *testing.T) {
 	inFleet(t, "GatewayAPI")
-	apply(t, shop)
+	openShop(t)
 	apply(t, "apiVersion: v1\nkind: Namespace\nmetadata: {name: shop-monitoring}\n"+
 		"---\n"+strings.ReplaceAll(strings.TrimPrefix(app, "\n"), "namespace: default", "namespace: shop-monitoring"))
 	kubectl(t, "-n", "shop-monitoring", "wait", "pod/app", "--for=condition=Ready", "--timeout=60s")

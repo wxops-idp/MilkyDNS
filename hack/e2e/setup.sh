@@ -11,6 +11,7 @@ hack/e2e/certs.sh "$OUT/certs"
 curl -sfL https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml -o "$OUT/gateway-api.yaml"
 IMAGE=$(sed -n 's/^\timage *= "\(.*\)"$/\1/p' functions/fn-fleet/fleet.go)   # the fleet server's, under the name fn-fleet uses: nothing is pulled
 docker build -q -t "$IMAGE" components/fleet-server >/dev/null
+TEST_IMAGES=$(sed -n 's/.*image: "\([^"]*\)".*/\1/p' tests/*.go | sort -u)
 
 # The CLI makes the cluster it runs current: go back to the one that was.
 WAS=$(kubectl config current-context 2>/dev/null || true)
@@ -25,6 +26,7 @@ member() { # kubeconfig's name, cluster in the fleet, kind cluster, helm argumen
   local k="kubectl --kubeconfig $OUT/$1.kubeconfig" name=$1 cert=$2 kind=$3; shift 3
   kind get kubeconfig --name "$kind" >"$OUT/$name.kubeconfig"
   kind load docker-image "$IMAGE" --name "$kind"
+  for i in $TEST_IMAGES; do docker exec "$kind-control-plane" crictl pull "$i" & done # so that no test waits for a download; one that fails is tried again there
   $k -n milkydns-system create secret tls milkydns-cluster-tls --cert="$OUT/certs/$cert.crt" --key="$OUT/certs/$cert.key" --dry-run=client -o yaml | $k apply -f -
   $k -n milkydns-system create configmap milkydns-fleet-ca --from-file=ca.crt="$OUT/certs/fleet.crt" --dry-run=client -o yaml | $k apply -f -
   $k apply --server-side -f "$OUT/gateway-api.yaml"
@@ -33,6 +35,7 @@ member() { # kubeconfig's name, cluster in the fleet, kind cluster, helm argumen
   $k -n traefik rollout status deploy/traefik --timeout=3m
   $k -n traefik wait svc/traefik --for=jsonpath='{.status.loadBalancer.ingress[0].ip}' --timeout=2m
   $k -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' >"$OUT/$name.address"
+  wait # for the test images
 }
 gpu() {
   local k="kubectl --kubeconfig $OUT/gpu.kubeconfig"
