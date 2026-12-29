@@ -33,7 +33,7 @@ without installing anything.
 
 ## Releasing
 
-Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z` and the
+Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z`, the fleet server's image and the
 `CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed.
 
 **First, `make e2e` on two clusters, on your own machine.** GitHub tests on one cluster only, so nothing else shows that clusters still call each other. Then:
@@ -48,7 +48,7 @@ For highlights, breaking changes and upgrade steps, write [`release-notes/vX.Y.Z
 breaking change; it opens the GitHub release, above the changelog. `make release` commits it in the release commit, together with `CHANGELOG.md`
 and any change under `docs/` and `development-docs/`; commit everything else first.
 
-GHCR creates new packages as private: make the Configuration and its `milkydns_fn-*` function packages public after the first release.
+GHCR creates new packages as private: make the Configuration, its `milkydns_fn-*` function packages and `milkydns-fleet-server` public after the first release.
 
 ## Commits and pull requests
 
