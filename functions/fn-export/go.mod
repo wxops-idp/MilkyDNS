@@ -8,7 +8,7 @@ require (
 	dev.crossplane.io/models v0.0.0
 	github.com/alecthomas/kong v0.9.0
 	github.com/crossplane/function-sdk-go v0.5.0
-	google.golang.org/protobuf v1.36.11
+	google.golang.org/protobuf v1.36.12
 	k8s.io/apimachinery v0.33.0
 )
 
