@@ -39,10 +39,10 @@ New here? Read these first, a few minutes each:
 
 > [!NOTE]
 >
-> There is no release yet. Until then, build it [from source](#from-source).
+> v0.1.0 is being prepared. Until it is out, use the newest release candidate from the [releases]({{ site.repo_url }}/releases).
 
 ```bash
-VERSION=vX.Y.Z   # from the releases
+VERSION=vX.Y.Z   # the newest one
 
 # Crossplane needs permission for what MilkyDNS creates, and the namespace it works in
 DEPLOY=https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy
@@ -60,6 +60,7 @@ spec:
   package: ghcr.io/wxops-idp/milkydns:$VERSION
 EOF
 kubectl wait configuration/milkydns --for=condition=Healthy --timeout=10m
+kubectl wait functions --all --for=condition=Healthy --timeout=5m   # they are ready a little later
 ```
 
 ## Check it
@@ -100,7 +101,7 @@ If one of them is older, upgrade **both, Gateway API first.** The commands of th
 kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
 ```
 
-**Traefik is installed with Helm already.** Keep your values, and add one file. The commands say `-n traefik`: use the namespace that `helm list -A` shows.
+**Traefik is installed with Helm already.** Keep your values, and add one file. The commands say `-n traefik`: use the namespace that `helm list -A` shows, on k3s often `kube-system`.
 
 ```bash
 CHART=43.4.0   # brings Traefik v3.8.3. If you have a newer one, keep yours
@@ -131,7 +132,7 @@ The real proof comes with your first [shared service](guides/share-a-service.md)
 >
 > The chart now also creates a `Gateway` of its own, `traefik-gateway`. It does not disturb MilkyDNS. If you do not use it, add `--set gateway.enabled=false`.
 >
-> Tested with Traefik's own chart, version 43.4.0. The Traefik that comes with k3s is configured by a `HelmChartConfig`, which is not tested yet.
+> Tested with Traefik's own chart, version 43.4.0, on kind and on k3s. The Traefik that k3s installs by itself is configured by a `HelmChartConfig`, which is not tested yet.
 
 ## From source
 

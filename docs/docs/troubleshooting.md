@@ -30,15 +30,21 @@ Every reason is explained in the reference: [`XCluster`](reference/xcluster.md),
 | `Could not resolve host` | the cluster's DNS does not forward the zone, or forwards it to an old address | [The name does not resolve](#the-name-does-not-resolve) |
 | `403`, `this cluster may not call this service` | the calling cluster is not in `allowedClusters`, or no longer in the `XFleet` | add it where it is missing |
 | `404` | the name is wrong, the service is not shared, or that cluster is not in the fleet | compare it with `HOST` in `kubectl get xserviceexport -A` |
+| `421` | the other cluster changed its `routes`, and Traefik still uses the old connection | wait: it is closed after 90 seconds without a call |
 | `429` | the service's own rate limit | the `Middleware` in its `extensionRefs` |
 | `500` | the other gateway did not prove its name | `status.peers` of the `XCluster` says `its certificate is wrong`: see [Certificates](certificates.md#what-to-do-when) |
 | `502`, `504` | the other cluster cannot be reached on port 443, or the service has no ready pod | `status.peers`, then `AVAILABLE` of the export |
+| `503`, `no available server` | the service was shared a moment ago | wait two seconds |
+| nothing at all, until your own timeout | the link between the clusters was cut without a sign | give every call a timeout. After the link is back, it can take a minute until calls work again |
+| cut after 60 seconds | the call takes longer than that to **send**, and the calling cluster has `routes: IngressRoute` | use `routes: GatewayAPI` in the calling cluster |
 
 `status.peers` shows how this cluster sees each of the others:
 
 ```bash
 kubectl get xcluster <name> -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```
+
+**A peer is `Unavailable`, but calls to it work?** It is far away, and answers later than the check waits. Raise `healthCheck.timeout` in the [`XFleet`](reference/xfleet.md).
 
 ## The name does not resolve
 

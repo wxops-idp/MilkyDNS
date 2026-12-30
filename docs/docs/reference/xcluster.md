@@ -101,7 +101,9 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 
 <!-- /status -->
 
-Changing `routes` in a running cluster replaces every route, and can fail a call or two while it does.
+Changing `routes` in a running cluster replaces every route. Calls fail for a few seconds, and callers that keep a connection open can get a 421 until it was quiet for 90 seconds.
+
+With `routes: IngressRoute`, Traefik cuts a call that takes longer than 60 seconds to send, such as a slow upload or a gRPC stream open in both directions.
 
 ## Who can be reached
 

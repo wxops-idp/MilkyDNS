@@ -42,7 +42,8 @@ The green box is all you write to share a service: [see it as YAML](examples/xse
 
 > [!NOTE]
 >
-> The first version is being built. There is no release yet, and so far it has run on local clusters only.
+> v0.1.0 is being prepared: use the newest [release candidate](https://github.com/wxops-idp/MilkyDNS/releases). It runs on kind, and between two k3s clusters on the
+> internet, one of them behind NAT.
 
 ## What you get from MilkyDNS
 
@@ -52,6 +53,13 @@ The green box is all you write to share a service: [see it as YAML](examples/xse
 - **No hub in the way.** Calls go straight from cluster to cluster, and go on while the hub is down.
 - **A hub without keys to your clusters.** They pull what they need. The hub can take access away but not give it.
 - **Nothing exotic to learn.** [Crossplane](https://www.crossplane.io/), [Traefik](https://traefik.io), [CoreDNS](https://coredns.io) and ordinary Kubernetes objects: no sidecar, no tunnel, no joined network.
+
+## The whole picture
+
+[![A hub with the member list, and two clusters: a pod in one calls a service in the other, from Traefik to Traefik over mutual TLS](docs/assets/images/milkydns-general.png)](docs/assets/images/milkydns-general.png)
+
+The hub only keeps the member list. Calls go from Traefik to Traefik, and never through the hub.
+[Architecture](https://wxops-idp.github.io/MilkyDNS/docs/architecture.html) explains every part.
 
 ## See it work
 
@@ -93,6 +101,7 @@ make demo
 | | [Join a cluster](https://wxops-idp.github.io/MilkyDNS/docs/guides/join-a-cluster.html) | certificate, gateway and DNS, once per cluster |
 | | [Share a service](https://wxops-idp.github.io/MilkyDNS/docs/guides/share-a-service.html) | one resource, in the service's own namespace |
 | | [Move to managed certificates](https://wxops-idp.github.io/MilkyDNS/docs/guides/managed-certificates.html) | how cert-manager and OpenBao renew them |
+| | [Three demos](https://wxops-idp.github.io/MilkyDNS/docs/guides/) | a web server, central monitoring, and secrets, each between two clusters |
 | **Explore** | `make demo`, then [Try it on your machine](https://wxops-idp.github.io/MilkyDNS/docs/guides/try-it-locally.html) | every behaviour, one at a time: the demo has done step 1 |
 | | [Architecture](https://wxops-idp.github.io/MilkyDNS/docs/architecture.html) | what runs where, and what happens when a part stops |
 | | [The caller check](https://wxops-idp.github.io/MilkyDNS/docs/caller-check.html) | the plugin that decides which cluster may call which service |

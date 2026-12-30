@@ -95,7 +95,7 @@ cert-manager and OpenBao can [renew the certificates](guides/managed-certificate
 
 ## Where the ideas come from
 
-MilkyDNS did not start from nothing. These four made us curious, and each is worth your time:
+MilkyDNS did not start from nothing. These made us curious, and each is worth your time:
 
 | Source | What we learned | What we do differently |
 |--------|-----------------|------------------------|
@@ -103,9 +103,10 @@ MilkyDNS did not start from nothing. These four made us curious, and each is wor
 | [Kubernetes Multi-Clustering the Easy Way](https://itnext.io/kubernetes-multi-clustering-the-easy-way-f0d9ce78160d), ITNEXT | CoreDNS and an Ingress can be enough, without a service mesh | our focus is who may call: mutual TLS, and a check for each service |
 | [Submariner's Lighthouse](https://submariner.io/getting-started/architecture/service-discovery/#lighthouse-dns-server) | a DNS server of its own beside the cluster's CoreDNS, which forwards one zone to it. We do the same | Lighthouse keeps the addresses of exported services, and Submariner connects the networks. We keep no addresses and connect no networks |
 | [Multi-Cluster Services API](https://github.com/kubernetes-sigs/mcs-api), Kubernetes SIG Multicluster | sharing is a decision of the owner, written beside the service: `ServiceExport` | there, a name means the service wherever it runs. Ours names the cluster, and says who may call. MilkyDNS is not an implementation of that API |
+| [Skupper](https://skupper.io) | sharing one service, instead of joining networks. And only one side has to be reachable, because the other one dials out | Skupper carries any TCP service, over a network of its own routers. We use the Traefik that is there already, and speak HTTP and gRPC only |
 
-None of these projects is behind MilkyDNS or has endorsed it. If you need pods to reach pods, or one name for a service in many clusters, look at Submariner and the
-Multi-Cluster Services API first: they are made for that.
+None of these projects is behind MilkyDNS or has endorsed it. Look at them first if you need what they are made for: Submariner for pods that reach
+pods, the Multi-Cluster Services API for one name of a service in many clusters, and Skupper for a cluster that nothing can connect to, or for a database.
 
 **Thank you** to the people who wrote, recorded and maintain them, and to CoreDNS, Traefik, Crossplane, cert-manager and OpenBao.
 

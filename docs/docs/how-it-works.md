@@ -68,6 +68,7 @@ flowchart LR
 | Who can call my service? | called it as a cluster on the list, and as a member that is not | 200, and 403 |
 | Can somebody pretend to be an allowed cluster? | sent a forged certificate header; used the right name signed by another CA | 403; no connection at all |
 | Does my own rate limit still count? | allowed a burst of 3, then made 10 calls | 3 answered, 7 refused with 429; refused clusters never used it up |
+| Can a call stay open for long? | kept a stream open for 15 minutes, and a silent connection for 10 | every line arrived, in order |
 | Do my local callers notice? | called a shared service from inside its own cluster | it answers, unless you ask for `isolation` |
 
 ## What the platform team asks
@@ -80,6 +81,7 @@ flowchart LR
 | What if the caller check is missing? | ran Traefik without the plugin | nothing is shared, and the export says why |
 | Can a team go around it? | tried as a user with every right on routes | a route on the fleet's gateway is refused; the user's other routes are not touched |
 | Does it disturb our public sites? | ran a public `Ingress` on the same Traefik | it answers as before, and asks nobody for a certificate |
+| Can somebody take a name of the fleet? | tried an `Ingress`, an `IngressRoute` and an `HTTPRoute` for it | refused, for administrators too |
 | Must we restart to renew a certificate? | replaced the Secret | the new one is used within seconds |
 | Can we move to cert-manager and OpenBao without an outage? | moved a cluster, renewed four times and moved back, under constant calls | 5800 of 5800 calls answered |
 | Can we replace the fleet CA in a running fleet? | replaced it with a new key, in three steps | no call failed |
@@ -93,6 +95,19 @@ Measured by hand, with both clusters on one machine:
 | Two gateways on the way | 0.55 ms for a call, against 0.13 ms directly inside a cluster. A real network adds its own time |
 | The caller check | about 0.04 ms of it |
 | DNS | 8 lookups for a call instead of 2, answered inside the cluster. `ndots: 2` in the pod's `dnsConfig` avoids it |
+
+## Two real clusters, far apart
+
+One at home behind NAT, one in a data centre; k3s on both, the same address range on both, about 170 ms for a round trip over the internet:
+
+| Question | What we saw |
+|----------|-------------|
+| What does MilkyDNS add to the distance? | about 6 ms: a call took 175 ms |
+| Does distance slow DNS down? | no: 1 to 2 ms, because no question leaves the cluster. Locally, with up to 700 ms of added lag, it stayed at 1 ms |
+| Is it steady? | 900 calls each way, one a second: none failed |
+| What can the internet read? | neither the service's name nor the content |
+| What does the first call after a pause cost? | three round trips: Traefik closes a connection after 90 quiet seconds |
+| What if the link is cut without a sign? | calls wait until the caller gives up, and work again up to a minute after the link is back. We want to [do better]({{ site.repo_url }}/blob/main/development-docs/rfc/005-far-apart.md) |
 
 ## See it yourself
 
@@ -118,7 +133,7 @@ Each prints one line per question, `PASS` or `FAIL`, and removes its clusters. W
 
 ## What we have not proven yet
 
-- clusters on different networks, or behind a cloud's load balancer: so far, everything ran on one machine
-- k3s and managed clusters; the DNS step was tried on kind only
-- heavy load, connections that stay open for long, several copies of Traefik
+- managed clusters, and clusters behind a cloud's load balancer
+- heavy load, and several copies of Traefik
+- upgrading MilkyDNS while calls run
 - OpenBao with storage, unsealing and several copies: only its dev mode was used

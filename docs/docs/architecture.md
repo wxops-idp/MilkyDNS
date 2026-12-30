@@ -148,6 +148,7 @@ An `XServiceExport` reads the members from its cluster's `XCluster`, updates the
 | MilkyDNS's CoreDNS | every other name in the cluster | names of the fleet, in this cluster |
 | Traefik in a cluster | the cluster itself | every call out of it and into it |
 | another cluster | calls to all the others | calls to that one get a 502 |
+| the link to another cluster, without a sign | names, and calls to all the others | calls over it wait until the caller gives up, and work again up to a minute after the link is back |
 | the `XCluster` is deleted | the cluster itself, and its exports come back with a new one | every call out of it and into it. Its DNS then has a [new address](troubleshooting.md#the-name-does-not-resolve) |
 
 Traefik is the part that carries every call, so run several copies of it. MilkyDNS does not install or scale it.
@@ -162,6 +163,8 @@ Traefik is the part that carries every call, so run several copies of it. MilkyD
 | `wxops:platform-admin` in a cluster | share its services, with members of the fleet only |
 
 If the fleet CA's key is kept on the hub, the hub can do all of it.
+
+**Both Traefiks read every call.** Mutual TLS is between them; from a pod to its own Traefik, and from the last Traefik to the service, it is plain HTTP inside that cluster.
 
 Crossplane gets one extra role, `deploy/crossplane.yaml`, for the objects above. It is not `cluster-admin`, and gives no access to pods or roles.
 

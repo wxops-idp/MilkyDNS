@@ -44,6 +44,11 @@ $brand-step-fg: $brand-accent !default;
   }
 }
 
+// ---- The architecture picture (index.md): its background is white in both modes ----
+.brand-picture {
+  border-radius: 8px;
+}
+
 // ---- Home page hero (index.md) ---------------------------------------------
 .brand-badges {
   display: flex;

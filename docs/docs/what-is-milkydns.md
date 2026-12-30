@@ -16,7 +16,7 @@ MilkyDNS lets a workload in one Kubernetes cluster call a service in another by 
 
 > [!NOTE]
 >
-> The first version is being built, and has no release yet. Everything on this page works on local clusters: [Try it on your machine](guides/try-it-locally.md).
+> v0.1.0 is being prepared: use the newest release candidate. To see everything on this page first: [Try it on your machine](guides/try-it-locally.md).
 
 ## The problem
 
@@ -98,14 +98,17 @@ gRPC.
 
 | | |
 |---|---|
-| Access | is given to a **cluster**: every workload in an allowed cluster can call the service |
+| Access | is given to a **cluster**: every workload in an allowed cluster can call the service. The service is not told which cluster it was |
+| Encryption | between the clusters. Inside each one, the call is plain HTTP |
 | Protocols | HTTP and gRPC. No UDP and no raw TCP |
 | Clusters in a fleet | at most 100, each with a name of up to 50 characters |
 | Shared services | a name of up to 54 characters |
 | Gateways | an IP address, not a hostname, and port 443 |
 | `XCluster` | one per cluster |
 
-**Not tested yet:** IPv6, WebSocket, calls that stay open for long, heavy load, clusters with several nodes, any Kubernetes but kind, and upgrading MilkyDNS.
+**Tested on** kind, and on two k3s clusters: one at home behind NAT with port 443 forwarded, one in a data centre with Calico. [What we saw](how-it-works.md#two-real-clusters-far-apart).
+
+**Not tested yet:** IPv6, heavy load, clusters with several nodes, managed Kubernetes, and upgrading MilkyDNS.
 
 ## Next steps
 

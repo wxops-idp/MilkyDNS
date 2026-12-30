@@ -16,7 +16,7 @@ From a cluster with Crossplane, Traefik and MilkyDNS to a member of the fleet th
 
 ## Step 1. Create the fleet CA, once
 
-Its key signs every cluster into the fleet. Keep it offline: nothing needs it between two joins.
+Its key signs every cluster into the fleet. Keep it offline: nothing needs it between two joins. `openssl` asks for a passphrase, and again at every signing.
 
 ```bash
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -days 3650 -subj "/CN=wxops fleet CA" \
@@ -59,7 +59,8 @@ kubectl -n milkydns-system create configmap milkydns-fleet-ca --from-file=ca.crt
 
 ## Step 4. List it, and join
 
-Both sides, for two clusters: [`examples/two-clusters`]({{ site.repo_url }}/tree/main/examples/two-clusters).
+Both sides, for two clusters: [`examples/two-clusters`]({{ site.repo_url }}/tree/main/examples/two-clusters). `gatewayServiceRef` is the Service of your
+Traefik: `helm list -A` shows its namespace, on k3s often `kube-system`.
 
 On the hub, add the cluster to the [`XFleet`](../reference/xfleet.md). In the cluster, create its [`XCluster`](../reference/xcluster.md), then wait:
 
@@ -111,6 +112,14 @@ wxops.internal:53 {
 }
 ```
 
+On k3s, if there is no `coredns-custom` yet:
+
+```bash
+kubectl -n kube-system create configmap coredns-custom --from-literal=milkydns.server="wxops.internal:53 {
+    forward . $DNS
+}"
+```
+
 Only names of this zone are sent to MilkyDNS. If its DNS fails, only they stop resolving.
 
 **NodeLocal DNSCache** answers pods before the cluster's DNS does. By default it sends every name outside `cluster.local` to the node's own DNS, so a block in the
@@ -126,7 +135,7 @@ blocks in that ConfigMap.
 
 > [!NOTE]
 >
-> Tested on kind. The other rows come from each project's documentation or default configuration: try them on a test cluster first.
+> Tested on kind and on k3s. The other rows come from each project's documentation or default configuration: try them on a test cluster first.
 
 ## Step 6. Try it
 
@@ -135,6 +144,8 @@ From any pod, with a service that another cluster shares:
 ```bash
 curl http://whoami.demo.gpu.wxops.internal
 ```
+
+A service that was shared a moment ago can answer 503 for about two seconds. Then try [a demo](index.md).
 
 ## Keep port 80 to yourselves
 
@@ -145,9 +156,15 @@ Pods reach other clusters through port 80 of this cluster's Traefik, which adds 
 > Anyone who can reach that port can do the same. If people you do not trust reach port 80 of Traefik, they can call the services that other clusters share with
 > this one. Close it to them at the load balancer.
 
+Try it from **outside** your network, where this must not answer. From inside a home network the router itself may answer:
+
+```bash
+curl -m 5 http://<the address of your gateway>
+```
+
 ## Beside your own sites
 
-A public site through `Ingress` on the same Traefik is not disturbed. A public **`Gateway`** on the same port is: all `Gateway`s on one port of
+A public site through `Ingress` or `IngressRoute` on the same Traefik is not disturbed, even [for a service that you also share](demo-web-server.md#also-open-to-everybody). A public **`Gateway`** on the same port is: all `Gateway`s on one port of
 Traefik must ask for client certificates in the same way, and the older one wins. If yours was first, the `XFleet` or `XCluster` says
 `Traefik refuses the gateway: FrontendValidationConflict`. If MilkyDNS was first, yours is refused.
 
