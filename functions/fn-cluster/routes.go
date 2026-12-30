@@ -83,7 +83,7 @@ func peer(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik, 
 	}
 	proves, names := "gw."+c.Name+"."+f.Zone, c.Name+"."+f.Zone
 	if deref(spec.Routes) == "IngressRoute" {
-		out[name+"-trust"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "ServersTransport", "metadata": meta(name), "spec": object{
+		out[name+"-transport"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "ServersTransport", "metadata": meta(name), "spec": object{
 			"serverName": proves, "rootCAs": []any{object{"configMap": caName}}, "certificatesSecrets": []any{tlsSecret},
 		}}
 		out[name+"-ingressroute"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "IngressRoute", "metadata": meta(name), "spec": object{

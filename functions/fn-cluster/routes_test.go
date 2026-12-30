@@ -113,9 +113,19 @@ func TestAClusterThatOnlyCallsOthersHasNoWayIn(t *testing.T) {
 	}
 }
 
+func TestChangingRoutesLeavesNothingBehind(t *testing.T) {
+	before, after := offline(t, remembering(three)).run(t), offline(t, strings.Replace(remembering(three), "GatewayAPI", "IngressRoute", 1)).run(t)
+	for _, name := range names(before) {
+		// Crossplane forgets the old object, and never deletes it, when its name goes to another kind.
+		if slices.Contains(names(after), name) && at(composedObject(t, before, name), "kind") != at(composedObject(t, after, name), "kind") {
+			t.Errorf("%s is of another kind after the change", name)
+		}
+	}
+}
+
 func TestTheSameWithTraefiksIngressRoute(t *testing.T) {
 	rsp := offline(t, strings.Replace(remembering(three), "GatewayAPI", "IngressRoute", 1)).run(t)
-	want := []string{"ca", "dns-config", "dns-server", "dns-service", "guard", "guard-binding", "ingressroute", "peer-a-address", "peer-a-ingressroute", "peer-a-service", "peer-a-trust", "tls"}
+	want := []string{"ca", "dns-config", "dns-server", "dns-service", "guard", "guard-binding", "ingressroute", "peer-a-address", "peer-a-ingressroute", "peer-a-service", "peer-a-transport", "tls"}
 	if got := names(rsp); !slices.Equal(got, want) {
 		t.Fatalf("objects = %v\nwant %v", got, want)
 	}
