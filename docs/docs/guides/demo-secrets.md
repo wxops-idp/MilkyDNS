@@ -153,6 +153,14 @@ This is the pattern for every service that must know more than the cluster.
   secrets, do not share OpenBao this way yet.
 - External Secrets uses its `vault` provider here, because OpenBao speaks the same API.
 
+## Is MilkyDNS the right way for this?
+
+Without it, OpenBao usually needs a public address, where everybody can knock, or a VPN to every cluster that reads. Here strangers do not get as far as its login, and it takes one `XServiceExport`, after
+[joining once](../what-is-milkydns.md#what-it-saves-and-what-it-costs). **Step 2 stays the same in every case:** who may read what is OpenBao's work, and MilkyDNS does not save you that.
+
+**Take another way** if the secret must be encrypted all the way to OpenBao: give OpenBao a certificate of its own and a VPN or a TCP load balancer in front, or use a service mesh. If all
+your clusters run in one cloud, its own secret store is less work.
+
 ## Remove it
 
 ```bash

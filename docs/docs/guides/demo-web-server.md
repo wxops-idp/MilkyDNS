@@ -78,6 +78,17 @@ curl -k --resolve ingress.example.test:443:$GPU https://ingress.example.test
 The two do not mix. A public name is not served at the fleet's door, nor the other way round, and a public route for a name of the fleet
 [is refused](../reference/labels.md#what-the-admission-policy-refuses).
 
+## Is MilkyDNS the right way for this?
+
+| To call one web server in another cluster | You set up |
+|-------------------------------------------|------------|
+| A public address | a DNS record, a certificate, and a login, because everybody can reach it |
+| A VPN between the clusters | tunnels, routes, address ranges that do not collide, and rules for what may be reached |
+| MilkyDNS, after [joining once](../what-is-milkydns.md#what-it-saves-and-what-it-costs) | one `XServiceExport` |
+
+**Take another way** if everybody may see the server anyway: an ordinary `Ingress` is enough. Take a VPN or Submariner if pods must reach pods, or for anything that is not HTTP or gRPC.
+[Other projects, and when to choose them](../what-is-milkydns.md#is-it-for-you).
+
 ## Remove it
 
 ```bash

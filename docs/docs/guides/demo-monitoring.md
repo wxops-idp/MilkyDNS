@@ -76,6 +76,14 @@ We took it away for one to seven minutes and counted what was missing afterwards
 - **The label `cluster` is the sender's own word.** MilkyDNS checks which cluster calls, but does not tell the service.
 - **Do not alert on Traefik's code for gRPC.** It counts good calls as `code="2"`.
 
+## Is MilkyDNS the right way for this?
+
+Without it, the central one usually needs a public address with a certificate and a password for each sender, or a VPN to every cluster that sends. Here it needs an `XServiceExport` for each way in, and
+the sender one URL. The next cluster that sends is one more name in `allowedClusters`, after it has [joined once](../what-is-milkydns.md#what-it-saves-and-what-it-costs).
+
+**Take another way** if your monitoring is a hosted service: it has an address and a login already. Also if one cluster belongs to several customers: MilkyDNS lets in the whole cluster, so
+the central one still needs a login to tell them apart.
+
 ## Remove it
 
 ```bash

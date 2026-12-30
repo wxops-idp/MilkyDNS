@@ -127,8 +127,9 @@ Between two real clusters, one at home and one in a data centre:
 - **One more cluster** needs an `XServiceExport` and a `Middleware` of its own, because the header has one fixed value. We want MilkyDNS to
   [tell the service who calls]({{ site.repo_url }}/blob/main/development-docs/rfc/005-far-apart.md).
 
-## The same, connected by hand
+## Is MilkyDNS the right way for this?
 
+The agent needs no VPN in either case: it calls out by itself. What MilkyDNS saves is the work with ports and certificates.
 [Lab 04: argocd-agent](https://kubewekend.xeusnguyen.xyz/examples/argocd-apps/labs/04-argocd-agent/) of Kubewekend builds the same connection without MilkyDNS, and explains every part of the
 agent on the way. It is the best way to see what is done for you here:
 
@@ -141,7 +142,7 @@ agent on the way. It is the best way to see what is done for you here:
 | Where the agent calls | an IP address and a port | `argocd-agent.demo-argocd.gpu.wxops.internal` |
 | The next service between the clusters | the same work again, in that program's own way | one more `XServiceExport` |
 
-**When is by hand better?** With one agent and nothing else to share: joining two clusters to a fleet is work too, once. The lab also goes further than this demo, with the web UI, the live view
+**Take the way by hand** with one agent and nothing else to share: [joining two clusters](../what-is-milkydns.md#what-it-saves-and-what-it-costs) is work too, once. The lab also goes further than this demo, with the web UI, the live view
 and the logs of pods.
 
 ## In the agent's own documentation

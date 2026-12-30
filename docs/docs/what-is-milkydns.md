@@ -32,7 +32,7 @@ shared secret store or a central monitoring stack has the same problem.
 
 | The usual answers | What they cost |
 |-------------------|----------------|
-| Join the clusters' networks | tunnels, routes, and address ranges that must never overlap; everything is reachable until you forbid it |
+| Join the clusters' networks | tunnels, routes, and address ranges that must not overlap, or a translation between them; everything is reachable until you forbid it |
 | A load balancer and a DNS record for each service | the work above, every time; two places to keep in step |
 | Put the service on the internet | a public address, and a login for something that was only meant for your own clusters |
 | Run a service mesh everywhere | a proxy beside your workloads or on your nodes, in every cluster |
@@ -74,6 +74,23 @@ There is no certificate, tunnel or address in either of them. The platform team 
 
 Every cluster is a planet, and MilkyDNS is the milky way between them. The parts of a galaxy exist already: Crossplane, Traefik, CoreDNS and Kubernetes' own objects.
 MilkyDNS is what binds them together, and it stays small on purpose.
+
+## What it saves, and what it costs
+
+We joined two real clusters: one at home behind NAT, one in a data centre. Both use the same address ranges, because both kept the defaults of k3s. To join their networks, one of them would
+need new addresses, or something that translates; Submariner, for example, has [Globalnet](https://submariner.io/getting-started/architecture/globalnet/) for that. MilkyDNS did not have to know.
+
+| Step | Took | How often |
+|------|------|-----------|
+| Install MilkyDNS | 15 and 25 seconds | once per cluster |
+| Join: both see each other | 24 seconds | once per cluster |
+| The cluster's DNS knows the names | 46 and 77 seconds | once per cluster |
+| Share a service, until it is proven that strangers are refused | 17 seconds | per service |
+
+That is the machines' time. **Yours comes on top, once:** a CA and a certificate per cluster, Traefik with the caller check, Crossplane, and port 443 open. Afterwards, certificates have to be
+renewed, and the parts kept up to date. We did not build the other ways to time them, so we give no number for them.
+
+**For one service, once, that may not be worth it.** It pays from the second service on, because only the last row is left.
 
 ## What it is not
 
