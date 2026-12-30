@@ -154,6 +154,7 @@ func TestSharesTheServiceBehindTheCallerCheck(t *testing.T) {
 		{at(route, "spec", "rules", 0, "filters", 0, "extensionRef", "name"), at(check, "metadata", "name")},
 		{at(route, "spec", "rules", 0, "backendRefs", 0, "name"), "vllm"},
 		{at(route, "spec", "rules", 0, "backendRefs", 0, "port"), float64(8000)},
+		{at(route, "spec", "rules", 0, "timeouts", "request"), "0s"},
 		{joinedList(at(check, "spec", "plugin", "callercheck", "allowedClusters")), "a b"},
 		{at(check, "spec", "plugin", "callercheck", "trustDomain"), "wxops.internal"},
 		{statusOf(rsp)["host"], host},

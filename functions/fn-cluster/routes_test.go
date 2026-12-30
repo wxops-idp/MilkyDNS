@@ -64,6 +64,9 @@ func TestEveryPeerWithAGatewayHasOneRoute(t *testing.T) {
 	if got := at(composedObject(t, rsp, "peer-a-httproute"), "spec", "hostnames", 0); got != "*.a.wxops.internal" {
 		t.Errorf("route = %v", got)
 	}
+	if got := at(composedObject(t, rsp, "peer-a-httproute"), "spec", "rules", 0, "timeouts", "request"); got != "0s" {
+		t.Errorf("a call may take %v, want no limit", got)
+	}
 	if got := at(composedObject(t, rsp, "peer-a-address"), "endpoints", 0, "addresses", 0); got != "203.0.113.10" {
 		t.Errorf("address = %v", got)
 	}

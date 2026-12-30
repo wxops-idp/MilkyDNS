@@ -102,7 +102,8 @@ func peer(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik, 
 	out[name+"-httproute"] = object{"apiVersion": "gateway.networking.k8s.io/v1", "kind": "HTTPRoute", "metadata": meta(name), "spec": object{
 		"parentRefs": []any{object{"name": gatewayName, "sectionName": "pods"}},
 		"hostnames":  []any{"*." + names},
-		"rules":      []any{object{"backendRefs": []any{object{"name": name, "port": int64(443)}}}},
+		// Without it Traefik cuts a call that takes longer than a minute to send: a slow upload, or a gRPC stream open in both directions.
+		"rules": []any{object{"timeouts": object{"request": "0s"}, "backendRefs": []any{object{"name": name, "port": int64(443)}}}},
 	}}
 }
 
