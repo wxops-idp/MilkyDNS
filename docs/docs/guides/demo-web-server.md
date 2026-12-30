@@ -39,7 +39,8 @@ Download the file, change `a` and `gpu` in it, and apply your copy.
 ## Step 1. Share it
 
 ```bash
-kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/web/web.yaml
+kubectl --context gpu apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/web/web.yaml
 kubectl --context gpu -n demo-web wait xserviceexport/web --for=condition=Protected --timeout=2m
 ```
 
@@ -63,7 +64,8 @@ The same Service can have a public name, with an ordinary `Ingress` or Traefik's
 shows both; you need one.
 
 ```bash
-kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/web/public.yaml
+kubectl --context gpu apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/web/public.yaml
 GPU=203.0.113.20   # the address of gpu's gateway
 curl -k --resolve ingress.example.test:443:$GPU https://ingress.example.test
 ```

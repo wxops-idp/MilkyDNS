@@ -82,7 +82,8 @@ only changes the format of the key:
 
 ```bash
 bao auth enable -path=a jwt
-curl -fLO https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/hack/e2e/automation/jwks-to-pem.py
+curl -fLO \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/hack/e2e/automation/jwks-to-pem.py
 kubectl --context a get --raw /openid/v1/jwks | python3 jwks-to-pem.py |
   bao write auth/a/config jwt_validation_pubkeys=-
 ```
@@ -98,14 +99,16 @@ bao write auth/a/role/external-secrets role_type=jwt user_claim=sub bound_audien
 ## Step 3. Share OpenBao with one cluster
 
 ```bash
-kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/secrets/openbao.yaml
+kubectl --context gpu apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/secrets/openbao.yaml
 kubectl --context gpu -n demo-openbao wait xserviceexport/openbao --for=condition=Protected --timeout=2m
 ```
 
 ## Step 4. Read it in the other one
 
 ```bash
-kubectl --context a apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/secrets/external-secrets.yaml
+kubectl --context a apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/secrets/external-secrets.yaml
 kubectl --context a wait clustersecretstore/demo-openbao --for=condition=Ready --timeout=1m
 kubectl --context a -n demo-secrets-one wait secret/shared --for=create --timeout=1m
 kubectl --context a -n demo-secrets-two wait secret/shared --for=create --timeout=1m

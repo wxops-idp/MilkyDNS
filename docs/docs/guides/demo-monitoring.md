@@ -32,7 +32,8 @@ You need what [the first demo](demo-web-server.md#before-you-begin) needs, and a
 ## Step 1. The central one
 
 ```bash
-kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/monitoring/central.yaml
+kubectl --context gpu apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/monitoring/central.yaml
 kubectl --context gpu -n demo-monitoring wait xserviceexport --all --for=condition=Protected --timeout=3m
 ```
 
@@ -42,7 +43,8 @@ the Service: `appProtocol: kubernetes.io/h2c`. You need one of the two; the demo
 ## Step 2. The one that sends
 
 ```bash
-kubectl --context a apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/monitoring/edge.yaml
+kubectl --context a apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/monitoring/edge.yaml
 kubectl --context a -n demo-monitoring rollout status deploy/edge
 ```
 

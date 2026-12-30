@@ -51,9 +51,11 @@ The work is split. `gpu` only keeps the applications, so it gets Argo CD's kinds
 
 ```bash
 helm --kube-context gpu upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.21.1 \
-  -n demo-argocd --create-namespace --wait -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/argocd-central.values
+  -n demo-argocd --create-namespace --wait -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/argocd-central.values
 helm --kube-context a upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.21.1 \
-  -n demo-argocd --create-namespace --wait -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/argocd-edge.values
+  -n demo-argocd --create-namespace --wait -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/argocd-edge.values
 ```
 
 By default Argo CD may do everything in its cluster. Here it may not: the values for `a` leave that right out, and step 3 gives it one namespace.
@@ -63,7 +65,8 @@ By default Argo CD may do everything in its cluster. Here it may not: the values
 ```bash
 kubectl kustomize "https://github.com/wxops-idp/MilkyDNS//examples/demos/argocd-agent/central?ref=main" |
   kubectl --context gpu apply --server-side -f -
-kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/share.yaml
+kubectl --context gpu apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/share.yaml
 kubectl --context gpu -n demo-argocd wait xserviceexport/argocd-agent --for=condition=Protected --timeout=2m
 ```
 
@@ -84,7 +87,8 @@ The first line installs what the project publishes, with a few settings changed:
 ## Step 3. The agent
 
 ```bash
-kubectl --context a apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/rights.yaml
+kubectl --context a apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/rights.yaml
 kubectl kustomize "https://github.com/wxops-idp/MilkyDNS//examples/demos/argocd-agent/edge?ref=main" |
   kubectl --context a apply --server-side -f -
 kubectl --context a -n demo-argocd rollout status deploy/argocd-agent-agent --timeout=2m
@@ -98,7 +102,8 @@ may fill, `demo-argocd-app`.
 Written in `gpu`, in the namespace that belongs to the agent:
 
 ```bash
-kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/application.yaml
+kubectl --context gpu apply -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/application.yaml
 kubectl --context gpu -n demo-a wait application/guestbook --for=jsonpath='{.status.sync.status}'=Synced --timeout=3m
 kubectl --context gpu -n demo-a wait application/guestbook --for=jsonpath='{.status.health.status}'=Healthy --timeout=3m
 ```
@@ -158,7 +163,8 @@ kubectl kustomize "https://github.com/wxops-idp/MilkyDNS//examples/demos/argocd-
   kubectl --context a delete -f -
 kubectl kustomize "https://github.com/wxops-idp/MilkyDNS//examples/demos/argocd-agent/central?ref=main" |
   kubectl --context gpu delete -f -
-kubectl --context gpu delete -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/share.yaml
+kubectl --context gpu delete -f \
+  https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/argocd-agent/share.yaml
 for c in a gpu; do
   helm --kube-context $c -n demo-argocd uninstall argocd
   kubectl --context $c delete namespace demo-argocd
