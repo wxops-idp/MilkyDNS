@@ -32,7 +32,8 @@ New here? Read these first, a few minutes each:
 |------|---------|
 | Kubernetes | 1.34 or newer |
 | Crossplane | v2.5 or newer |
-| Traefik | v3.8, with its Gateway API provider or its CRDs |
+| Traefik | v3.8 or newer, [upgraded together with Gateway API](#traefik-and-gateway-api-belong-together) |
+| Gateway API | v1.7.0, standard channel |
 
 ## Install
 
@@ -74,17 +75,35 @@ kubectl get functions                         # MilkyDNS's functions, all HEALTH
 
 Only in clusters that **share** services; a cluster that only calls others does not need it. [What it is, and why](caller-check.md). Traefik must be v3.8 or newer.
 
-**First, Gateway API's own definitions,** if `kubectl get crd gateways.gateway.networking.k8s.io` finds nothing. Without them the upgrade below fails:
+### Traefik and Gateway API belong together
+
+Traefik v3.8 is the first version that can ask callers for a certificate, and show its own to another cluster, with Gateway API. It needs Gateway API v1.7.0. See what you have:
+
+```bash
+helm list -A | grep traefik   # APP VERSION: v3.8 or newer
+kubectl get crd gateways.gateway.networking.k8s.io -o yaml | grep bundle-version   # v1.7.0
+```
+
+If one of them is older, upgrade **both, Gateway API first.** The commands of the next two steps do it. Read
+[Traefik's migration notes](https://doc.traefik.io/traefik/migrate/v3/) too if you use Traefik for other things.
+
+> [!WARNING]
+>
+> Do not use `helm upgrade --reuse-values` to go to a newer chart. It keeps the old chart's defaults, and stops with
+> `nil pointer evaluating interface {}.forwardingTimeouts`. Give your values as a file, as below, or use `--reset-then-reuse-values`.
+
+### Install it
+
+**First, Gateway API's own definitions,** if they are missing or older. Without them the upgrade below fails:
 
 ```bash
 kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
 ```
 
-**Traefik is installed with Helm already.** Keep its values and its chart version, and add one file:
+**Traefik is installed with Helm already.** Keep your values, and add one file. The commands say `-n traefik`: use the namespace that `helm list -A` shows.
 
 ```bash
-helm -n traefik list                                              # CHART traefik-43.4.0 means version 43.4.0
-CHART=43.4.0
+CHART=43.4.0   # brings Traefik v3.8.3. If you have a newer one, keep yours
 helm -n traefik get values traefik -o yaml > current-values.yaml  # what you set yourself
 
 curl -fLO https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy/traefik/callercheck.yaml

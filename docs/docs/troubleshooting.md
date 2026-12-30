@@ -72,6 +72,11 @@ kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'   # 
 - **`forbidden: User … cannot get resource "xserviceexports"`:** only `cluster-admin` and `wxops:platform-admin` may share a service: ask the platform team. See [who is trusted with what](architecture.md#who-is-trusted-with-what).
 - **A message that begins with `milkydns:`** comes from the admission policy: see [what it refuses](reference/labels.md#what-the-admission-policy-refuses).
 
+## The upgrade of Traefik stops with `nil pointer … forwardingTimeouts`
+
+`helm upgrade --reuse-values` kept the old chart's defaults, and the newer chart has a section that they lack. Nothing was changed. Use `--reset-then-reuse-values` instead, and upgrade
+[Gateway API too](getting-started.md#traefik-and-gateway-api-belong-together).
+
 ## Your own site stopped, or `FrontendValidationConflict`
 
 Another `Gateway` uses the same port of Traefik. Give MilkyDNS [a port of its own](guides/join-a-cluster.md#beside-your-own-sites).
