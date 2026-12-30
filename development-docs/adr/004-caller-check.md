@@ -22,8 +22,16 @@ Three layers:
 The other two layers are generated from each `XServiceExport`. The admission policy guards what they rely on: only Crossplane may change the objects MilkyDNS
 generates, or attach a route to the fleet's gateway. Without it, a team could publish a service there with no caller check.
 
-**It concerns nothing else in the cluster.** Other routes, gateways, `Middleware`s and every `Ingress` pass without being looked into, and what the policy cannot read
-passes too: a tool that can block other teams' routes is not adopted.
+**It also refuses a route that takes a name of the fleet:** a host under a member, `*.<cluster>.<zone>`, or the hub's `fleet.<zone>`, in an `Ingress`, an
+`IngressRoute` or a route or gateway of Gateway API. Traefik prefers the more exact name, so without this rule, on two real clusters:
+
+- in the caller's cluster, a plain `Ingress` answered the calls of other namespaces to that name, and saw their `Authorization` header;
+- in the owner's cluster, it never reached the service, but the fleet's callers got 421.
+
+This rule holds for administrators too, because tools that deploy for the teams, such as Argo CD, often are one. Only what carries MilkyDNS's own label passes for them.
+
+**It concerns nothing else in the cluster.** Every other name passes, even others of the same zone, and what the policy cannot read passes too: a tool that can block
+other teams' routes is not adopted.
 
 The admission policy asks Kubernetes RBAC who may pass: whoever may `manage` `fleetgateways.wxops.cloud`, a permission that `deploy/crossplane.yaml` gives to Crossplane
 and that stands for no real resource. So it does not depend on the name of a ServiceAccount, and cluster administrators pass, as everywhere. Kubernetes' garbage
@@ -72,8 +80,8 @@ To live with:
 - With Gateway API, Traefik asks for the client certificate on a listener only once it has a route. `XCluster` always gives it one, which leads nowhere.
 - Traefik reports a route as resolved even when its middleware is missing: the call above finds that too.
 - Whoever can edit the `Middleware` can change who gets in: the admission policy protects every generated route, `Middleware` and trust setting (`tests/guard_test.go`).
-- A team can still use a fleet name in a route of its own. Other clusters do not reach it: Traefik answers 421, because its TLS settings are not the fleet's (tested).
-  Inside the cluster it could answer local callers on port 80, as any team can take any name on a shared Traefik.
+- The policy reads names. A route that matches every host, with a high priority, can still take the fleet's calls, as it can take those of every site on a shared
+  Traefik. So can a clever pattern in an `IngressRoute`, and a route that was there before the policy.
 - Another gateway needs its own check, held to the same tests ([ADR-003](003-traefik-gateway.md)).
 
 ## Open: a more mature option

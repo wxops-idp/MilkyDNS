@@ -1,5 +1,5 @@
 # In cluster "gpu", beside web.yaml: the same Service, also open to everybody, by Ingress and by IngressRoute. You need only one of them.
-# Use a public name of your own. Never use a name of the fleet, such as web.demo-web.gpu.wxops.internal: other clusters could no longer call the service.
+# Use a public name of your own: a name of the fleet, such as web.demo-web.gpu.wxops.internal, is refused.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

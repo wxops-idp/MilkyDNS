@@ -176,6 +176,26 @@ func TestLeavingTheFleetRemovesEveryPeer(t *testing.T) {
 	}
 }
 
+func TestNamesOfTheFleetAreTheMembersAndTheHubs(t *testing.T) {
+	fleet := regexp.MustCompile(fleetNames(File{Zone: "example.com", Clusters: []Member{{Name: "a"}, {Name: "gpu"}}}))
+	for _, name := range []string{
+		"pay.demo.a.example.com", "*.gpu.example.com", "gw.a.example.com", "fleet.example.com",
+		"Host(`pay.demo.a.example.com`) && PathPrefix(`/`)", "HostRegexp(`^.+.gpu.example.com$`)", "Host(`fleet.example.com`)", "HostSNI(`gw.a.example.com`)",
+	} {
+		if !fleet.MatchString(name) {
+			t.Errorf("%s is a name of the fleet", name)
+		}
+	}
+	for _, name := range []string{
+		"example.com", "shop.example.com", "a.example.com", "pay.demo.mars.example.com", "myfleet.example.com", "x.fleet.example.com", "pay.demo.a.example.com.evil.test",
+		"pay.demo.a.example.community", "Host(`shop.example.com`) && PathPrefix(`/a`)", "*",
+	} {
+		if fleet.MatchString(name) {
+			t.Errorf("%s is nobody's in the fleet", name)
+		}
+	}
+}
+
 func TestTheGatewayOpensToOtherNamespacesOnlyOnceItIsGuarded(t *testing.T) {
 	members := func(observed map[string]string) any {
 		s := offline(t, remembering(three))
