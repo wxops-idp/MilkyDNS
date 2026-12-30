@@ -1,0 +1,9 @@
+# In cluster "gpu": Helm values for Argo CD. It keeps the applications, and deploys nothing itself: only its kinds and Redis are needed.
+controller: {replicas: 0}
+repoServer: {replicas: 0}
+applicationSet: {replicas: 0}
+server: {enabled: false} # the web UI: switch it on if you want it
+dex: {enabled: false}
+notifications: {enabled: false}
+global:
+  networkPolicy: {create: false} # it would keep the agent's central part away from Redis

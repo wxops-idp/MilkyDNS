@@ -133,7 +133,7 @@ curl -m 5 http://<the address of your gateway>
 
 ## Beside your own sites
 
-A public site through `Ingress` or `IngressRoute` on the same Traefik is not disturbed, even [for a service that you also share](demo-web-server.md#also-open-to-everybody). A public **`Gateway`** on the same port is: all `Gateway`s on one port of
+A public site through `Ingress` or `IngressRoute` on the same Traefik is not disturbed, even [for a service that you also share](demo-web-server.md#step-3-also-open-to-everybody). A public **`Gateway`** on the same port is: all `Gateway`s on one port of
 Traefik must ask for client certificates in the same way, and the older one wins. If yours was first, the `XFleet` or `XCluster` says
 `Traefik refuses the gateway: FrontendValidationConflict`. If MilkyDNS was first, yours is refused.
 

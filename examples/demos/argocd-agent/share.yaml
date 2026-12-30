@@ -1,0 +1,45 @@
+# In cluster "gpu": the central part, shared with cluster "a" and nobody else.
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: argocd-agent
+  namespace: demo-argocd
+spec:
+  serviceRef:
+    name: argocd-agent-principal
+    port: 8443
+  allowedClusters:
+    - a
+  isolation: {} # nobody goes around the gateway: the central part believes the header below
+  extensionRefs:
+    - name: this-is-demo-a
+---
+# Says which agent calls, and overwrites what the caller says about itself. It runs after the caller check. With a second cluster, share a second time.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: this-is-demo-a
+  namespace: demo-argocd
+spec:
+  headers:
+    customRequestHeaders:
+      X-Demo-Agent: demo-a
+---
+# The agent as Argo CD sees it: a cluster called demo-a, and a namespace of that name for its applications.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-a
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-demo-a
+  namespace: demo-argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+    argocd-agent.argoproj-labs.io/agent-name: demo-a
+stringData:
+  name: demo-a
+  server: https://argocd-agent-resource-proxy:9090?agentName=demo-a # never called in this demo
+  config: "{}"

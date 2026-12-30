@@ -87,8 +87,9 @@ You have clusters to connect. One goal per page, from the first command to the c
   </a>
 </div>
 
-Then three demos between two clusters: [a web server]({{ site.baseurl }}{% link docs/guides/demo-web-server.md %}),
-[central monitoring]({{ site.baseurl }}{% link docs/guides/demo-monitoring.md %}) and [secrets]({{ site.baseurl }}{% link docs/guides/demo-secrets.md %}).
+Then four demos between two clusters: [a web server]({{ site.baseurl }}{% link docs/guides/demo-web-server.md %}),
+[central monitoring]({{ site.baseurl }}{% link docs/guides/demo-monitoring.md %}), [secrets]({{ site.baseurl }}{% link docs/guides/demo-secrets.md %}) and
+[Argo CD Agent]({{ site.baseurl }}{% link docs/guides/demo-argocd-agent.md %}).
 
 ### Explore
 

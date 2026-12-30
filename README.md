@@ -101,7 +101,7 @@ make demo
 | | [Join a cluster](https://wxops-idp.github.io/MilkyDNS/docs/guides/join-a-cluster.html) | certificate, gateway and DNS, once per cluster |
 | | [Share a service](https://wxops-idp.github.io/MilkyDNS/docs/guides/share-a-service.html) | one resource, in the service's own namespace |
 | | [Move to managed certificates](https://wxops-idp.github.io/MilkyDNS/docs/guides/managed-certificates.html) | how cert-manager and OpenBao renew them |
-| | [Three demos](https://wxops-idp.github.io/MilkyDNS/docs/guides/) | a web server, central monitoring, and secrets, each between two clusters |
+| | [Four demos](https://wxops-idp.github.io/MilkyDNS/docs/guides/) | a web server, central monitoring, secrets, and Argo CD Agent, each between two clusters |
 | **Explore** | `make demo`, then [Try it on your machine](https://wxops-idp.github.io/MilkyDNS/docs/guides/try-it-locally.html) | every behaviour, one at a time: the demo has done step 1 |
 | | [Architecture](https://wxops-idp.github.io/MilkyDNS/docs/architecture.html) | what runs where, and what happens when a part stops |
 | | [The caller check](https://wxops-idp.github.io/MilkyDNS/docs/caller-check.html) | the plugin that decides which cluster may call which service |

@@ -1,0 +1,30 @@
+# In cluster "gpu": the agent's central part, as its project publishes it, set up to stand behind MilkyDNS.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo-argocd
+resources:
+  - https://github.com/argoproj-labs/argocd-agent//install/kubernetes/principal?ref=v0.11.1
+patches:
+  - target: {kind: Service, name: argocd-agent-principal}
+    patch: |-
+      - op: replace
+        path: /spec
+        value:
+          selector: {app.kubernetes.io/name: argocd-agent-principal}
+          ports: [{port: 8443, appProtocol: kubernetes.io/h2c}] # gRPC. No LoadBalancer: only MilkyDNS leads here
+  - target: {kind: ConfigMap, name: argocd-agent-params}
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-agent-params}
+      data:
+        principal.namespace: demo-argocd
+        principal.allowed-namespaces: demo-a
+        principal.listen.host: 0.0.0.0
+        principal.tls.insecure-plaintext: "true" # from this cluster's Traefik; between the clusters it is mutual TLS
+        principal.auth: header:x-demo-agent:^(.+)$ # who calls: set by share.yaml
+        principal.jwt.allow-generate: "true"
+        principal.resource-proxy.enable: "false"
+  - target: {kind: "(Cluster)?RoleBinding"}
+    patch: |-
+      - {op: replace, path: /subjects/0/namespace, value: demo-argocd}

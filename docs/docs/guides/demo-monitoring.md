@@ -11,6 +11,19 @@ description: "Grafana Alloy in one cluster sends metrics to a central Alloy in a
 A Grafana Alloy in cluster `a` sends a few metrics to a central one in `gpu`, by its name. Neither has a certificate, and no database is needed: the central one prints what arrives.
 {: .fs-5 .fw-300 }
 
+```mermaid
+flowchart LR
+    subgraph A["Cluster a"]
+        E["2. Alloy<br/>measures itself"] -->|"remote write"| TA["Traefik"]
+        E -->|"OTLP over gRPC"| TA
+    end
+    subgraph G["Cluster gpu"]
+        TG["Traefik<br/>caller check"] --> M["Service metrics"] --> C["1. Central Alloy<br/>3. prints what arrives"]
+        TG --> O["Service otlp"] --> C
+    end
+    TA ==>|"mutual TLS"| TG
+```
+
 1. TOC
 {:toc}
 
@@ -19,18 +32,21 @@ You need what [the first demo](demo-web-server.md#before-you-begin) needs, and a
 ## Step 1. The central one
 
 ```bash
-kubectl --context gpu apply -f monitoring/central.yaml
+kubectl --context gpu apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/monitoring/central.yaml
 kubectl --context gpu -n demo-monitoring wait xserviceexport --all --for=condition=Protected --timeout=3m
 ```
 
-It shares two Services: `metrics` for Prometheus remote write, and `otlp` for OpenTelemetry over gRPC. You need one of them; the demo sends both ways to compare.
+One Alloy listens in two ways, and each has a Service and an `XServiceExport` of its own: `metrics` for Prometheus remote write, and `otlp` for OpenTelemetry. gRPC needs one line more, in
+the Service: `appProtocol: kubernetes.io/h2c`. You need one of the two; the demo sends both ways to compare.
 
 ## Step 2. The one that sends
 
 ```bash
-kubectl --context a apply -f monitoring/edge.yaml
+kubectl --context a apply -f https://raw.githubusercontent.com/wxops-idp/MilkyDNS/main/examples/demos/monitoring/edge.yaml
 kubectl --context a -n demo-monitoring rollout status deploy/edge
 ```
+
+This Alloy reads its own numbers every 15 seconds, keeps four of them, adds the label `cluster="a"`, and sends them to two fleet names over plain HTTP. Encryption begins at its cluster's Traefik.
 
 ## Step 3. See them arrive
 

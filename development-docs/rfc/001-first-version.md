@@ -116,8 +116,8 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] Two real k3s clusters over the internet, one behind NAT: joined by following the guides, then measured. What can be better is [RFC-005](005-far-apart.md). A managed distribution
   waits until after v0.1.0.
 - [x] A few lines on Skupper, the Multi-Cluster Services API and Submariner's Lighthouse: what we learned, and when to choose them. No contest.
-- [x] Argo CD Agent, a small try: it works, with a header that MilkyDNS does not set yet (RFC-005).
-- [x] Three demos, each a guide:
+- [x] Four demos, each a guide:
+  - Argo CD Agent: it works, with a header that MilkyDNS does not set yet (RFC-005);
   - a web server in one cluster, called from another;
   - central monitoring: a collector in a spoke pushes metrics to the hub;
   - secrets: External Secrets in a spoke reads from OpenBao on the hub, which exports it like any other service; a `ClusterExternalSecret` brings one secret to several

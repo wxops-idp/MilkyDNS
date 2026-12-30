@@ -1,0 +1,28 @@
+# In cluster "gpu": one application for cluster "a". Its namespace, demo-a, says which agent gets it.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: demo-argocd
+spec:
+  sourceRepos: ["https://github.com/argoproj/argocd-example-apps"]
+  sourceNamespaces: ["demo-a"]
+  destinations:
+    - {name: "*", server: "*", namespace: demo-argocd-app}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: guestbook
+  namespace: demo-a
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps
+    targetRevision: HEAD
+    path: guestbook
+  destination:
+    name: demo-a
+    namespace: demo-argocd-app
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

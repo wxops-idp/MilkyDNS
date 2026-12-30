@@ -1,0 +1,23 @@
+# In cluster "a": the agent, as its project publishes it. It has no certificate and no password: MilkyDNS shows the cluster's.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo-argocd
+resources:
+  - https://github.com/argoproj-labs/argocd-agent//install/kubernetes/agent?ref=v0.11.1
+patches:
+  - target: {kind: ConfigMap, name: argocd-agent-params}
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-agent-params}
+      data:
+        agent.mode: managed # the central one decides what runs here
+        agent.namespace: demo-argocd
+        agent.server.address: argocd-agent.demo-argocd.gpu.wxops.internal
+        agent.server.port: "80"
+        agent.tls.insecure-plaintext: "true" # to this cluster's Traefik; between the clusters it is mutual TLS
+        agent.creds: "header:"
+        agent.resource-proxy.enable: "false"
+  - target: {kind: "(Cluster)?RoleBinding"}
+    patch: |-
+      - {op: replace, path: /subjects/0/namespace, value: demo-argocd}
