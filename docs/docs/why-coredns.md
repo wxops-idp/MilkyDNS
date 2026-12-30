@@ -54,6 +54,8 @@ wxops.internal:53 {
 ```
 {% endraw %}
 
+The cluster's own DNS stays yours: MilkyDNS never changes it, and [one block](guides/forward-dns.md) connects the two.
+
 **Every name of the fleet gets the same answer: this cluster's own Traefik.** That one decision gives a lot:
 
 | Because the answer is always the same | You get |

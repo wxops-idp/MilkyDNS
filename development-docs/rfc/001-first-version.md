@@ -193,4 +193,5 @@ Moving a cluster to OpenBao is what we recommend, and never enforce. So it must 
 ## Open questions
 
 1. Secrets cross in clear between a pod and its own gateway (ADR-002). For the demo that is acceptable, and its guide says so; the rest is in [RFC-005](005-far-apart.md).
-2. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
+2. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: a manual step, in [the guide](../../docs/docs/guides/forward-dns.md). Talos takes it out again at every
+   upgrade of Kubernetes.

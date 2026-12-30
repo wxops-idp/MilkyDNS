@@ -52,12 +52,12 @@ Compare the address in the cluster's DNS with the one MilkyDNS has now:
 
 ```bash
 kubectl get xcluster <name> -o jsonpath='{.status.dnsAddress}{"\n"}'
-kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'   # on k3s and AKS: coredns-custom
+kubectl -n kube-system get configmap coredns coredns-custom kube-dns -o yaml --ignore-not-found | grep -A2 wxops.internal
 ```
 
-- **No block for the zone:** add it, [step 5 of joining](guides/join-a-cluster.md#step-5-forward-the-fleets-names).
+- **No block for the zone:** [add it](guides/forward-dns.md). On Talos an upgrade of Kubernetes removes it.
 - **Another address:** the `XCluster` was deleted and created again, which gives its DNS a new address. Put the new one in the block.
-- **The same address:** ask it directly, as in that step. If it answers, look for a NodeLocal DNSCache.
+- **The same address:** ask it directly, as in [step 5 of joining](guides/join-a-cluster.md#step-5-forward-the-fleets-names). If it answers, look for a [NodeLocal DNSCache](guides/forward-dns.md#nodelocal-dnscache).
 
 ## A cluster does not join
 

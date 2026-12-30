@@ -136,4 +136,5 @@ Each prints one line per question, `PASS` or `FAIL`, and removes its clusters. W
 - managed clusters, and clusters behind a cloud's load balancer
 - heavy load, and several copies of Traefik
 - upgrading MilkyDNS while calls run
+- the DNS step on [some distributions](guides/forward-dns.md#what-was-tried)
 - OpenBao with storage, unsealing and several copies: only its dev mode was used

@@ -145,7 +145,7 @@ With the `crossplane` CLI v2.5.0, Go 1.26 and Docker: `make run` builds the proj
 In this order, in the cluster that leaves:
 
 1. On the hub, take the cluster off the `XFleet`.
-2. Remove the block for the zone from the [cluster's DNS](guides/join-a-cluster.md#step-5-forward-the-fleets-names).
+2. Remove the block for the zone from the [cluster's DNS](guides/forward-dns.md#go-back).
 3. Delete the resources while Crossplane and MilkyDNS still run, because they clean up what was created:
 
    ```bash

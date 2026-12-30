@@ -93,18 +93,7 @@ kubectl -n traefik get svc traefik -o jsonpath='{.spec.clusterIP}{"\n"}'
 | `REFUSED` | the name does not end with your fleet's zone |
 | `connection timed out` | the DNS of MilkyDNS cannot be reached: look at `kubectl -n milkydns-system get pods` |
 
-**Then add the block,** in the place that belongs to your distribution:
-
-| Distribution | Where |
-|--------------|-------|
-| k3s, AKS | ConfigMap `coredns-custom` in `kube-system`, a key ending in `.server` |
-| RKE2 | `HelmChartConfig` `rke2-coredns`, a second entry of `servers` |
-| EKS | the CoreDNS add-on's configuration, `corefile` |
-| GKE | ConfigMap `kube-dns` in `kube-system`, `stubDomains` |
-| Talos, kubeadm, kind | ConfigMap `coredns` in `kube-system` |
-| Any of them with NodeLocal DNSCache | ConfigMap `node-local-dns` in `kube-system`, instead of the above |
-
-Everywhere but on GKE it is this block, with the address in `$DNS`:
+**Then add the block,** with the address in `$DNS`. This is CoreDNS's way to write it:
 
 ```text
 wxops.internal:53 {
@@ -112,30 +101,10 @@ wxops.internal:53 {
 }
 ```
 
-On k3s, if there is no `coredns-custom` yet:
+[Forward the fleet's names](forward-dns.md) finds out which DNS your cluster has, and has the command for k3s, RKE2, kubeadm, Talos, EKS, AKS, GKE, OpenShift and NodeLocal DNSCache.
+MilkyDNS does not do this for you: it is the DNS of the whole cluster.
 
-```bash
-kubectl -n kube-system create configmap coredns-custom --from-literal=milkydns.server="wxops.internal:53 {
-    forward . $DNS
-}"
-```
-
-Only names of this zone are sent to MilkyDNS. If its DNS fails, only they stop resolving.
-
-**NodeLocal DNSCache** answers pods before the cluster's DNS does. By default it sends every name outside `cluster.local` to the node's own DNS, so a block in the
-cluster's DNS is never used. `kubectl -n kube-system get daemonset node-local-dns` says whether you have it. Its block also needs the `bind` line of the other
-blocks in that ConfigMap.
-
-**Last, wait and try** as in step 6. If it fails there but the check above worked, the problem is in the block, not in MilkyDNS. To go back, remove the block.
-
-> [!WARNING]
->
-> This is the DNS of the whole cluster. Use the distribution's own hook where there is one: a file that the distribution manages is overwritten at its next update.
-> Then wait instead of restarting: CoreDNS with the `reload` plugin takes a new file within a minute or two, and keeps the old one if the new one has a mistake.
-
-> [!NOTE]
->
-> Tested on kind and on k3s. The other rows come from each project's documentation or default configuration: try them on a test cluster first.
+Only names of this zone are sent to MilkyDNS. If its DNS fails, only they stop resolving. To go back, remove the block.
 
 ## Step 6. Try it
 

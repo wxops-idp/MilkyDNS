@@ -232,7 +232,7 @@ Then the one manual step: the cluster's own DNS forwards the zone, and only the 
 >
 > This is the DNS of the whole cluster. The restart below only saves a minute on a test cluster. **On a real one, do not restart it:** CoreDNS reloads a changed file
 > by itself, and goes on with the old one if the new one has a mistake. A restarted pod with a mistake does not start.
-> [Join a cluster](join-a-cluster.md#step-5-forward-the-fleets-names) shows where the block goes on each distribution.
+> [Forward the fleet's names](forward-dns.md) shows where the block goes on each distribution.
 
 ```bash
 kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' | sed '/^wxops.internal:53 {/,/^}/d' > /tmp/Corefile
