@@ -106,5 +106,8 @@ kubectl -n ai-suite describe xserviceexport vllm
 | `Protected=False` | `CannotCheck` | the message says why the call could not be made |
 | `Available=False` | `NoEndpoint` | the Service has no ready pod |
 
+**Who checks what.** An export is the owner's half: it decides who may call. The caller's half, a `BackendTLSPolicy` in the other cluster, comes from its `XCluster`:
+[two checks, one on each side](../caller-check.md#two-checks-one-on-each-side).
+
 **How `Protected` is known.** MilkyDNS calls the export through the gateway about once a minute, as this cluster itself, which is never let in. Only a refusal by the caller
 check counts. The call asks for `/.well-known/milkydns`, so it can be recognised if it ever shows up in a log.
