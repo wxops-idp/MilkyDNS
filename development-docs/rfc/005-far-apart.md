@@ -42,6 +42,7 @@ Tried on kind with 5 s for each, beside the route as it is now, with the link cu
 - Times must fit the distance: at 700 ms, connecting takes over 2 s. 5 s is the proposal for everybody, without a field, until somebody needs another value.
 - Traefik must allow the reference, `crossProviderNamespaces`. The chart's default does. If it is refused, the route says so, and we fall back to what we have today.
 - The way of an `XServiceExport` to its pods stays inside one cluster and does not need this.
+- It is not the limit of 60 seconds on **sending** a call. That one is gone since v0.1.0, by `timeouts.request: 0s` on the routes; a call in a cut still hangs.
 
 **Better for everybody:** Traefik could take these times for `BackendTLSPolicy` too. We propose it there, and drop our detour if it comes.
 
@@ -99,4 +100,4 @@ about a millisecond each: more noise than time.
 1. Are 5 s right for everybody, or does a fleet across continents need a field in the `XFleet`, beside `healthCheck.timeout`?
 2. The header's name: our own, as above, or `X-Forwarded-Client-Cert`, which some programs know already but which carries much more?
 3. Can a longer `idleConnTimeout` spare the first call after a pause its two extra round trips? The other Traefik closes quiet connections too.
-4. Does all of this wait until after v0.1.0? Proposed: yes.
+4. ~~Does all of this wait until after v0.1.0?~~ Yes.
