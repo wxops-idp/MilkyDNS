@@ -40,6 +40,16 @@ Call a service in another Kubernetes cluster by its name. The clusters keep thei
 - **A hub without keys to your clusters.** They pull what they need. The hub never writes to them, and can take access away but not give it.
 - **Nothing exotic to learn.** Crossplane, Traefik, CoreDNS and ordinary Kubernetes objects: no sidecar, no tunnel, no joined network.
 
+## See it work
+
+Real commands on two new clusters, from nothing to a refused stranger. The waiting is cut out.
+
+<video class="brand-video" controls muted loop playsinline preload="none" poster="{{ '/assets/images/milkydns-demo.jpg' | relative_url }}" aria-label="Two clusters join; a pod in a calls a service in gpu by its name: 404 while nothing is shared, 403 while a is not allowed, then 200; a stranger without a certificate is refused">
+  <source src="{{ '/assets/images/milkydns-demo.mp4' | relative_url }}" type="video/mp4">
+</video>
+
+On your own machine: `make demo`, from [a copy of the repository]({{ site.repo_url }}#see-it-work), in about 5 minutes.
+
 ## The whole picture
 
 <a href="{{ '/assets/images/milkydns-general.png' | relative_url }}"><img class="brand-picture" src="{{ '/assets/images/milkydns-general.png' | relative_url }}" alt="A hub with the member list, and two clusters: a pod in one calls a service in the other, from Traefik to Traefik over mutual TLS"></a>
@@ -115,5 +125,4 @@ Looking something up? The [Reference]({{ site.baseurl }}{% link docs/reference/i
 
 > [!NOTE]
 >
-> v0.1.0 is being prepared: use the newest [release candidate]({{ site.repo_url }}/releases). To see it work on your machine, in about 5 minutes: `make demo`, from
-> [a copy of the repository]({{ site.repo_url }}#see-it-work).
+> v0.1.0 is being prepared: use the newest [release candidate]({{ site.repo_url }}/releases).

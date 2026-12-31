@@ -1,0 +1,14 @@
+# The hub's list of the fleet's clusters. build.sh fills in both gateways' addresses.
+apiVersion: wxops.cloud/v1alpha1
+kind: XFleet
+metadata:
+  name: wxops
+spec:
+  zone: wxops.internal
+  trustDomain: wxops.internal
+  clusters:
+    - name: a
+      gateway: {address: $A}
+    - name: gpu
+      gateway: {address: $GPU}
+  gatewayServiceRef: {namespace: traefik, name: traefik}

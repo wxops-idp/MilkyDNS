@@ -70,15 +70,9 @@ git clone https://github.com/wxops-idp/MilkyDNS && cd MilkyDNS
 make demo
 ```
 
-```text
-3. A pod in a calls a service in gpu, by its name
-   $ curl http://hello.demo.gpu.wxops.internal
-   -> 404, nothing is shared yet
-4. gpu shares it, with nobody so far
-   -> 403, a is not on the list
-5. gpu allows a
-   -> 200, a is allowed
-```
+![Two clusters join; a pod in a calls a service in gpu by its name: 404 while nothing is shared, 403 while a is not allowed, then 200; a stranger without a certificate is refused](assets/demo/milkydns-demo.gif)
+
+[The same as a video](assets/demo/milkydns-demo.mp4), and [how it is recorded](assets/demo/README.md).
 
 | It uses | |
 |---|---|

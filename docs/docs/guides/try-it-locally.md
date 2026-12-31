@@ -19,6 +19,12 @@ Two kind clusters on one machine, and every behaviour of the three kinds, one at
 > **First visit?** Run `make demo` instead: one command, about 5 minutes, and you see a service shared and refused. Then come back: step 1 is done already, so go on from step 2,
 > and pick the steps you are curious about.
 
+The main steps of this page, recorded:
+
+<video class="brand-video" controls muted loop playsinline preload="none" poster="{{ '/assets/images/milkydns-demo.jpg' | relative_url }}" aria-label="Two clusters join; a pod in a calls a service in gpu by its name: 404 while nothing is shared, 403 while a is not allowed, then 200; a stranger without a certificate is refused">
+  <source src="{{ '/assets/images/milkydns-demo.mp4' | relative_url }}" type="video/mp4">
+</video>
+
 ## Step 1. Start the clusters
 
 ```mermaid
