@@ -10,11 +10,25 @@ with Bundler. For Python functions, Python 3.11–3.13 (`make` creates the virtu
 curl -sL https://raw.githubusercontent.com/crossplane/cli/main/install.sh | XP_VERSION=v2.5.0 sh   # then move ./crossplane onto your PATH
 ```
 
+Install the hooks once, so a mistake fails here and not in CI:
+
+```bash
+pip install pre-commit && pre-commit install   # or: pipx install pre-commit
+```
+
+| When | What runs | About |
+|---|---|---|
+| each commit | unit tests, lint and format, the API reference, Traefik's values, the Conventional Commit message | 10 seconds |
+| each push | the package build with `schemas/` up to date, known vulnerabilities | 40 seconds |
+
+Each runs only when a file it checks has changed, and is the same `make` target CI runs. The first run is slower: it builds the tools. `make vuln` can still fail in CI
+without a change of yours, when a new vulnerability was published: run it, then update what it names.
+
 ## The change loop
 
 1. **Change an API** in `apis/<plural>/definition.yaml`, then `make build` to regenerate the Go bindings in `schemas/` (never edit those by hand), and
    `make reference` to regenerate its page's tables. Give every field a `description`: what it is, then `Written into:` where the value ends up.
-   `pre-commit install` once, and each commit checks it; `make reference-check` runs the same check by hand.
+   `make reference-check` checks it.
 2. **Change behaviour** in `functions/<name>/`, which run inside Crossplane and create the objects, or in `components/<name>/`, which run in the clusters:
    the fleet server on the hub, and the caller check inside Traefik (then also `make traefik-values`). Add a unit test whose name states the behaviour — `*_test.go`, `tests/test_*.py` or `lib/*_test.k`.
    `make test`, `make lint`.
@@ -60,7 +74,8 @@ We stay on a stable version that the tests passed with, and do not follow each n
 | CoreDNS | `apis/xclusters/definition.yaml`, the default of `spec.dns.image` |
 | Traefik's chart, Gateway API, `cloud-provider-kind`, cert-manager, OpenBao | `hack/e2e/`; the first two also in `docs/docs/getting-started.md` |
 | Crossplane and its CLI | `Makefile`, `crossplane-project.yaml`, `.github/workflows/`, `AGENTS.md`, this page |
-| golangci-lint, govulncheck, KCL, git-cliff | `.github/workflows/` |
+| golangci-lint, govulncheck | `Makefile` |
+| KCL, git-cliff | `.github/workflows/` |
 | What the demos install | `examples/demos/`, `docs/docs/guides/demo-*.md` |
 
 ## Commits and pull requests

@@ -25,6 +25,10 @@ KCL_FUNCTIONS := $(patsubst %/,%,$(dir $(wildcard functions/*/kcl.mod)))
 GO_COMPONENTS := $(patsubst %/,%,$(dir $(wildcard components/*/go.mod)))
 GO_MODULES    := $(GO_FUNCTIONS) $(GO_COMPONENTS) $(patsubst %/,%,$(dir $(wildcard tests/go.mod)))
 DEFINITIONS   := $(wildcard apis/*/definition.yaml)
+# The Go checks, the same in CI and in the pre-commit hooks: go run fetches them once, then finds them in Go's cache, so a commit needs no network.
+GO_TOOL       := GOPROXY="file://$$(go env GOMODCACHE)/cache/download,$$(go env GOPROXY)" go run
+GOLANGCI_LINT ?= $(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+GOVULNCHECK   ?= $(GO_TOOL) golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # Python functions: one virtualenv for all of them, with each function's dependencies and the tools (pytest, coverage, ruff, pip-audit).
 PYTHON ?= python3
 VENV   := _output/venv
@@ -64,28 +68,29 @@ venv: ## the Python functions' virtualenv in $(VENV): their dependencies (the bi
 			print("\n".join(os.path.normpath(os.path.join(d, x.split("file:", 1)[1])) if "@ file:" in x else x for x in deps))' $$d \
 			> $(VENV)/$$(basename $$d).txt && $(VENV)/bin/pip install -q -r $(VENV)/$$(basename $$d).txt || exit 1; done
 
+# -count=1: Go would reuse a cached result after a change to a file of another function, which some tests read.
 test: ## unit tests of every function and component: go test, pytest (tests/ in each Python function), kcl test (*_test.k)
-	@for d in $(GO_FUNCTIONS) $(GO_COMPONENTS); do (cd $$d && go test ./...) || exit 1; done
+	@for d in $(GO_FUNCTIONS) $(GO_COMPONENTS); do (cd $$d && go test -count=1 ./...) || exit 1; done
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do echo "$$d"; \
 		(cd $$d && PYTHONPATH=. $(CURDIR)/$(VENV)/bin/python -m pytest -q -p no:cacheprovider tests) || exit 1; done; fi
 	@for d in $(KCL_FUNCTIONS); do echo "$$d"; (cd $$d && kcl test ./...) || exit 1; done
 	@[ -n "$(GO_FUNCTIONS)$(PY_FUNCTIONS)$(KCL_FUNCTIONS)" ] || echo "no functions yet"
 
 lint: ## golangci-lint on every Go module (.golangci.yml), ruff on every Python function (ruff.toml), kcl lint on every KCL function
-	@for d in $(GO_MODULES); do echo "$$d"; (cd $$d && golangci-lint run ./...) || exit 1; done
+	@fail=0; for d in $(GO_MODULES); do echo "$$d"; (cd $$d && $(GOLANGCI_LINT) run ./...) || fail=1; done; exit $$fail
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do echo "$$d"; \
 		$(VENV)/bin/ruff check --no-cache $$d && $(VENV)/bin/ruff format --no-cache --check $$d || exit 1; done; fi
 	@for d in $(KCL_FUNCTIONS); do echo "$$d"; (cd $$d && kcl lint .) || exit 1; done
 
 vuln: ## known vulnerabilities: govulncheck on every Go module (the code paths called), pip-audit on every Python function's dependencies
-	@for d in $(GO_MODULES); do echo "$$d"; (cd $$d && govulncheck -tags e2e ./...) || exit 1; done
+	@fail=0; for d in $(GO_MODULES); do echo "$$d"; (cd $$d && $(GOVULNCHECK) -tags e2e ./...) || fail=1; done; exit $$fail
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do echo "$$d"; \
 		$(VENV)/bin/pip-audit -r $(VENV)/$$(basename $$d).txt || exit 1; done; fi
 
 coverage: ## unit tests with coverage of the Go and Python functions, per function and in total; writes _output/coverage/ and a shields.io badge
 	@rm -rf _output/coverage && mkdir -p _output/coverage && : > _output/coverage/summary.txt
 	@for d in $(GO_FUNCTIONS) $(GO_COMPONENTS); do n=$$(basename $$d); \
-		(cd $$d && go test -coverprofile=$(CURDIR)/_output/coverage/$$n.out ./... >/dev/null) || exit 1; \
+		(cd $$d && go test -count=1 -coverprofile=$(CURDIR)/_output/coverage/$$n.out ./... >/dev/null) || exit 1; \
 		awk -v n=$$n 'FNR == 1 { next } { t += $$2; if ($$3 > 0) c += $$2 } END { print n, c + 0, t + 0 }' _output/coverage/$$n.out >> _output/coverage/summary.txt; done
 	@if [ -n "$(PY_FUNCTIONS)" ]; then $(MAKE) -s venv && for d in $(PY_FUNCTIONS); do n=$$(basename $$d); \
 		(cd $$d && PYTHONPATH=. COVERAGE_FILE=$(CURDIR)/_output/coverage/$$n.coverage $(CURDIR)/$(VENV)/bin/coverage run --source=function \
