@@ -44,9 +44,7 @@ Call a service in another Kubernetes cluster by its name. The clusters keep thei
 
 Real commands on two new clusters, from nothing to a refused stranger. The waiting is cut out.
 
-<video class="brand-video" controls muted loop playsinline preload="none" poster="{{ '/assets/images/milkydns-demo.jpg' | relative_url }}" aria-label="Two clusters join; a pod in a calls a service in gpu by its name: 404 while nothing is shared, 403 while a is not allowed, then 200; a stranger without a certificate is refused">
-  <source src="{{ '/assets/images/milkydns-demo.mp4' | relative_url }}" type="video/mp4">
-</video>
+![Two clusters join; a pod in a calls a service in gpu by its name: 404 while nothing is shared, 403 while a is not allowed, then 200; a stranger without a certificate is refused]({{ '/assets/images/milkydns-demo.gif' | relative_url }}){: .brand-picture }
 
 On your own machine: `make demo`, from [a copy of the repository]({{ site.repo_url }}#see-it-work), in about 5 minutes.
 

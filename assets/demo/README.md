@@ -13,6 +13,8 @@
 | 8 | `allowedClusters: [a]`: 200 |
 | 9 | a stranger without a certificate: refused in the TLS handshake |
 
+The GIF is for the README and the docs site's home page, the video for presentations.
+
 Every command runs for real, and `build.sh` asks for each answer a second time. The recording skips the waiting; `make` prints how long it took.
 
 ## Build

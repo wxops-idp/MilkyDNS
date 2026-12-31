@@ -369,9 +369,7 @@ def join():
                     str(HERE / "milkydns-demo.gif")], check=True)
     site = HERE.parent.parent / "docs" / "assets" / "images"
     if site.is_dir():
-        shutil.copyfile(HERE / "milkydns-demo.mp4", site / "milkydns-demo.mp4")   # the docs site plays the video; the README shows the GIF
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-sseof", "-0.6", "-i", str(OUT / "scene8.mp4"), "-frames:v", "1", "-q:v", "3",
-                        str(site / "milkydns-demo.jpg")], check=True)               # what it shows before it plays: the call that succeeds
+        shutil.copyfile(HERE / "milkydns-demo.gif", site / "milkydns-demo.gif")   # the docs site's home page shows it too
 
 
 def kubeconfig(setup, target):

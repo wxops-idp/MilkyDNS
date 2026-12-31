@@ -45,9 +45,7 @@ $brand-step-fg: $brand-accent !default;
 }
 
 // ---- The architecture picture (index.md): its background is white in both modes ----
-.brand-picture,
-.brand-video {
-  max-width: 100%;
+.brand-picture {
   border-radius: 8px;
 }
 
