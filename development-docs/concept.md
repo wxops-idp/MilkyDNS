@@ -1,6 +1,6 @@
 # MilkyDNS — concept
 
-**Status: the three kinds are built, and v0.1.0 is being prepared.** The request path is proven on kind: [the way out](../poc/way-out/README.md) and
+**Status: the three kinds are built, and released as v0.1.0.** The request path is proven on kind: [the way out](../poc/way-out/README.md) and
 [the caller check](../poc/caller-check/README.md). Claims marked *(source)* were only read in upstream docs or code. The plan is
 [RFC-001](rfc/001-first-version.md).
 

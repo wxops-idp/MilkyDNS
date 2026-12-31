@@ -46,6 +46,11 @@ kubectl get xcluster <name> -o jsonpath='{range .status.peers[*]}{.name} {.state
 
 **A peer is `Unavailable`, but calls to it work?** It is far away, and answers later than the check waits. Raise `healthCheck.timeout` in the [`XFleet`](reference/xfleet.md).
 
+**A peer is `Unavailable` with `no answer within`, and its public address can change?** Compare it with the address in the `XFleet`, and put the new one there. If it is the hub's, change
+`spec.hub.address` in the `XCluster` of every other cluster too. Calls work again after some seconds.
+
+**The package says `incompatible with constraint` after an upgrade?** Its functions are still the old ones: [step 2 of the upgrade](guides/upgrade.md#step-2-give-it-its-functions).
+
 ## The name does not resolve
 
 Compare the address in the cluster's DNS with the one MilkyDNS has now:
