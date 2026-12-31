@@ -1,13 +1,53 @@
-# Checks before each commit. Install once: pip install pre-commit && pre-commit install.
-# The hook runs only when an XRD, an example or a reference page changes.
+# CI's checks, before they reach CI: the quick ones at each commit, the slower ones at push. Install once: pip install pre-commit && pre-commit install
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
       - id: api-reference
         name: API reference matches the XRDs and examples
-        description: Every XRD field has a description, and docs/docs/reference/ is what reference.py writes.
+        description: Every XRD field has a description, and docs/docs/reference/ is what make reference writes.
         entry: python docs/scripts/reference.py --check
         language: python
         additional_dependencies: [pyyaml]
         files: ^(apis/.*/definition\.yaml|examples/[^/]*\.yaml|docs/docs/reference/.*\.md|docs/scripts/reference\.py)$
         pass_filenames: false
+      - id: traefik-values
+        name: Traefik's values hold the caller check's source (make traefik-values-check)
+        entry: make traefik-values-check
+        language: system
+        files: ^(components/callercheck/|deploy/traefik/|hack/traefik-values\.py$)
+        pass_filenames: false
+      - id: unit-tests
+        name: Unit tests (make test)
+        entry: make test
+        language: system
+        files: ^(functions|components|schemas)/
+        pass_filenames: false
+      - id: lint
+        name: Lint and format (make lint)
+        entry: make lint
+        language: system
+        files: ^((functions|components|tests)/.*(\.go|go\.mod|\.py|pyproject\.toml|\.k|kcl\.mod)|\.golangci\.yml|ruff\.toml)$
+        pass_filenames: false
+      - id: commit-message
+        name: The commit message is a Conventional Commit
+        description: The changelog leaves out any other message.
+        entry: '\A(Merge |Revert |(fixup|squash|amend)! |(feat|fix|perf|refactor|docs|test|ci|chore|build|revert)(\([^)]+\))?!?: \S)'
+        language: pygrep
+        args: [--negate, --multiline]
+        stages: [commit-msg]
+      - id: package-build
+        name: The package builds and schemas/ is up to date (make build)
+        entry: make build   # a change it makes to schemas/ fails the hook: commit it
+        language: system
+        files: ^(apis|schemas|functions)/|^crossplane-project\.yaml$
+        pass_filenames: false
+        stages: [pre-push]
+      - id: vulnerabilities
+        name: No known vulnerability in the code called (make vuln)
+        entry: make vuln
+        language: system
+        files: ^(functions|components|tests)/.*(\.go|go\.mod|go\.sum|pyproject\.toml)$
+        pass_filenames: false
+        stages: [pre-push]
