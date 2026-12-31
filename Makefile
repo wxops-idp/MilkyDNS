@@ -25,9 +25,10 @@ KCL_FUNCTIONS := $(patsubst %/,%,$(dir $(wildcard functions/*/kcl.mod)))
 GO_COMPONENTS := $(patsubst %/,%,$(dir $(wildcard components/*/go.mod)))
 GO_MODULES    := $(GO_FUNCTIONS) $(GO_COMPONENTS) $(patsubst %/,%,$(dir $(wildcard tests/go.mod)))
 DEFINITIONS   := $(wildcard apis/*/definition.yaml)
-# The Go checks, the same in CI and in the pre-commit hooks: go run fetches and caches them.
-GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-GOVULNCHECK   ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
+# The Go checks, the same in CI and in the pre-commit hooks: go run fetches them once, then finds them in Go's cache, so a commit needs no network.
+GO_TOOL       := GOPROXY="file://$$(go env GOMODCACHE)/cache/download,$$(go env GOPROXY)" go run
+GOLANGCI_LINT ?= $(GO_TOOL) github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+GOVULNCHECK   ?= $(GO_TOOL) golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # Python functions: one virtualenv for all of them, with each function's dependencies and the tools (pytest, coverage, ruff, pip-audit).
 PYTHON ?= python3
 VENV   := _output/venv
