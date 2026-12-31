@@ -72,7 +72,7 @@ Every field, as `kubectl explain xfleet.spec --recursive` shows it on a cluster.
 | `spec.gatewayServiceRef.namespace` | string | **required**; ≤ 63 chars | The Service's namespace. | — |
 | `spec.gatewayServiceRef.name` | string | **required**; ≤ 63 chars | The Service's name. | — |
 | `spec.server` | object |  | The small server that serves the fleet file. | — |
-| `spec.server.image` | string | default `ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0-rc.2`; 1–500 chars | Its image: change it for another version, or to pull from your own registry. | The Deployment. |
+| `spec.server.image` | string | default `ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0`; 1–500 chars | Its image: change it for another version, or to pull from your own registry. | The Deployment. |
 
 <!-- /fields -->
 

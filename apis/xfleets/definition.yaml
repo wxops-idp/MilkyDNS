@@ -124,7 +124,7 @@ spec:
                       type: string
                       minLength: 1
                       maxLength: 500
-                      default: ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0-rc.2
+                      default: ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0
                       description: "Its image: change it for another version, or to pull from your own registry. Written into: the Deployment."
             status:
               type: object
