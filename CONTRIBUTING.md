@@ -51,6 +51,18 @@ and any change under `docs/` and `development-docs/`; commit everything else fir
 
 GHCR creates new packages as private: make the Configuration, its `milkydns_fn-*` function packages and `milkydns-fleet-server` public after the first release.
 
+## Versions that Dependabot does not see
+
+We stay on a stable version that the tests passed with, and do not follow each new one. A security fix that concerns us is the exception. Look at them before a minor release:
+
+| Version of | Written in |
+|---|---|
+| CoreDNS | `apis/xclusters/definition.yaml`, `functions/fn-cluster/routes.go` |
+| Traefik's chart, Gateway API, `cloud-provider-kind`, cert-manager, OpenBao | `hack/e2e/`; the first two also in `docs/docs/getting-started.md` |
+| Crossplane and its CLI | `Makefile`, `crossplane-project.yaml`, `.github/workflows/`, `AGENTS.md`, this page |
+| golangci-lint, govulncheck, KCL, git-cliff | `.github/workflows/` |
+| What the demos install | `examples/demos/`, `docs/docs/guides/demo-*.md` |
+
 ## Commits and pull requests
 
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(<kind>): …`, `fix: …`, `docs: …`, `chore(ci): …`.
