@@ -140,9 +140,9 @@ func dns(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik) {
     }
 }
 `, f.Zone, record, t.ClusterIP, other)
-	image := "registry.k8s.io/coredns/coredns:v1.14.2"
-	if spec.DNS != nil && deref(spec.DNS.Image) != "" {
-		image = *spec.DNS.Image
+	image := "" // the API has the default
+	if spec.DNS != nil {
+		image = deref(spec.DNS.Image)
 	}
 	pods := object{"app.kubernetes.io/name": dnsName}
 	probe := object{"httpGet": object{"path": "/ready", "port": int64(8080)}}

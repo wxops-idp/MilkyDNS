@@ -127,7 +127,8 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 - [x] The home page and the README show a recorded demo, made by [`assets/demo`](../../assets/demo/README.md).
 - [x] Dependencies: one Dependabot pull request a month. The versions it does not see are [listed](../../CONTRIBUTING.md#versions-that-dependabot-does-not-see).
 - [x] The full end-to-end tests, before v0.1.0-rc.2.
-- [ ] Both real clusters upgraded to v0.1.0-rc.2 while calls run, and a guide for it. Then v0.1.0.
+- [ ] Both real clusters upgraded to v0.1.0-rc.2 while calls run, and a guide for it. There, calls that take longer than a minute to send; then the full tests once more,
+  because the images moved into the API after the last run. Then v0.1.0.
 
 Each kind ships with its example, end-to-end test and reference page, as [AGENTS.md](../../AGENTS.md) asks.
 

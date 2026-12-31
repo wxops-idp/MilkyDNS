@@ -138,7 +138,7 @@ type XClusterSpecCrossplane struct {
 
 // XClusterSpecDNS The CoreDNS that answers the fleet's names in this cluster.
 type XClusterSpecDNS struct {
-	// Image Its image. Written into: the Deployment.
+	// Image Its image: change it for another version, or to pull from your own registry. Written into: the Deployment.
 	Image *string `json:"image,omitempty"`
 }
 

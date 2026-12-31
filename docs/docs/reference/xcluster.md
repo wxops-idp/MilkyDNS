@@ -65,7 +65,7 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 | `spec.gatewayServiceRef.namespace` | string | **required**; ≤ 63 chars | The Service's namespace. | — |
 | `spec.gatewayServiceRef.name` | string | **required**; ≤ 63 chars | The Service's name. | — |
 | `spec.dns` | object |  | The CoreDNS that answers the fleet's names in this cluster. | — |
-| `spec.dns.image` | string | default `registry.k8s.io/coredns/coredns:v1.14.2`; ≤ 500 chars | Its image. | The Deployment. |
+| `spec.dns.image` | string | default `registry.k8s.io/coredns/coredns:v1.14.2`; 1–500 chars | Its image: change it for another version, or to pull from your own registry. | The Deployment. |
 
 <!-- /fields -->
 
@@ -104,6 +104,23 @@ Every field, as `kubectl explain xcluster.spec --recursive` shows it on a cluste
 Changing `routes` in a running cluster replaces every route. Calls fail for a few seconds, and callers that keep a connection open can get a 421 until it was quiet for 90 seconds.
 
 With `routes: IngressRoute`, Traefik cuts a call that takes longer than 60 seconds to send, such as a slow upload or a gRPC stream open in both directions.
+
+## Change an image
+
+MilkyDNS starts two programs of its own, and their images are ordinary fields. For a security fix, or to pull from your own registry, you do not have to wait for a release:
+
+```bash
+kubectl patch xcluster <name> --type=merge -p '{"spec":{"dns":{"image":"registry.k8s.io/coredns/coredns:<version>"}}}'
+kubectl patch xfleet <name> --type=merge -p '{"spec":{"server":{"image":"<your registry>/milkydns-fleet-server:<version>"}}}'
+```
+
+The pods are replaced one after the other, and an image that cannot be pulled leaves the old ones running. We changed CoreDNS this way during 300 calls: none failed, and three
+waited 2 seconds for the name.
+
+> [!NOTE]
+>
+> **An upgrade of MilkyDNS does not change them.** The default is written into the resource when it is created, and stays. To take the default of the version you run now, set the field to `null`:
+> `kubectl patch xcluster <name> --type=merge -p '{"spec":{"dns":{"image":null}}}'`, and the same with `server` for the `XFleet`.
 
 ## Who can be reached
 

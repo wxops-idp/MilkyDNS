@@ -13,7 +13,7 @@ import (
 
 const (
 	xcluster = `{"apiVersion":"wxops.cloud/v1alpha1","kind":"XCluster","metadata":{"name":"gpu"},"spec":{"hub":{"host":"fleet.wxops.internal","address":"127.0.0.1"},
-  "routes":"GatewayAPI","className":"traefik","gatewayServiceRef":{"namespace":"edge","name":"traefik"}}}`
+  "routes":"GatewayAPI","className":"traefik","gatewayServiceRef":{"namespace":"edge","name":"traefik"},"dns":{"image":"registry.example.com/coredns:v1"}}}`
 	gpuID = "spiffe://wxops.internal/cluster/gpu"
 )
 

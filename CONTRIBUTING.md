@@ -57,7 +57,7 @@ We stay on a stable version that the tests passed with, and do not follow each n
 
 | Version of | Written in |
 |---|---|
-| CoreDNS | `apis/xclusters/definition.yaml`, `functions/fn-cluster/routes.go` |
+| CoreDNS | `apis/xclusters/definition.yaml`, the default of `spec.dns.image` |
 | Traefik's chart, Gateway API, `cloud-provider-kind`, cert-manager, OpenBao | `hack/e2e/`; the first two also in `docs/docs/getting-started.md` |
 | Crossplane and its CLI | `Makefile`, `crossplane-project.yaml`, `.github/workflows/`, `AGENTS.md`, this page |
 | golangci-lint, govulncheck, KCL, git-cliff | `.github/workflows/` |

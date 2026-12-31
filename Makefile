@@ -32,7 +32,7 @@ PY_TOOLS := pytest coverage ruff pip-audit
 # A release: VERSION=vX.Y.Z[-pre] names the git tag, the Configuration package's tag and the changelog section alike.
 VERSION ?=
 # Where fn-fleet names the fleet server's image: `make release` writes the version there.
-FLEET_SERVER := functions/fn-fleet/fleet.go
+FLEET_SERVER := apis/xfleets/definition.yaml
 SEMVER  := ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$$
 
 .PHONY: help demo build run stop venv test lint vuln coverage package-refs crd-check e2e-basic-setup e2e-basic e2e-setup e2e-automation e2e e2e-clean changelog release-notes release reference reference-check traefik-values traefik-values-check docs-deps docs-build docs-serve
@@ -161,9 +161,10 @@ release: ## prepare release VERSION=vX.Y.Z on main: unit tests, CHANGELOG.md, a 
 	@$(MAKE) -s release-notes >/dev/null
 	$(MAKE) test
 	git-cliff --tag $(VERSION) -o CHANGELOG.md
-	sed -i.bak 's|"$(PACKAGE)-fleet-server:[^"]*"|"$(PACKAGE)-fleet-server:$(VERSION)"|' $(FLEET_SERVER) && rm $(FLEET_SERVER).bak
-	@grep -q '"$(PACKAGE)-fleet-server:$(VERSION)"' $(FLEET_SERVER) || { echo "$(FLEET_SERVER) does not name the fleet server's image"; exit 1; }
-	git add -A -- $(RELEASE_PATHS) $(FLEET_SERVER)
+	sed -i.bak 's|default: $(PACKAGE)-fleet-server:.*|default: $(PACKAGE)-fleet-server:$(VERSION)|' $(FLEET_SERVER) && rm $(FLEET_SERVER).bak
+	@grep -q 'default: $(PACKAGE)-fleet-server:$(VERSION)$$' $(FLEET_SERVER) || { echo "$(FLEET_SERVER) does not name the fleet server's image"; exit 1; }
+	$(MAKE) build reference
+	git add -A -- $(RELEASE_PATHS) $(FLEET_SERVER) schemas
 	git commit -m "chore(release): $(VERSION)"
 	git tag -a $(VERSION) -m "$(PROJECT) $(VERSION)"
 	@echo; echo "Ready. Check the commit and the tag, then: git push origin main $(VERSION)"

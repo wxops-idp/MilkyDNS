@@ -9,7 +9,7 @@ kind get clusters 2>/dev/null | grep -qx "$HUB" || { echo "no control plane: mak
 rm -rf "$OUT"; mkdir -p "$OUT"; umask 077
 hack/e2e/certs.sh "$OUT/certs"
 curl -sfL https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml -o "$OUT/gateway-api.yaml"
-IMAGE=$(sed -n 's/^\timage *= "\(.*\)"$/\1/p' functions/fn-fleet/fleet.go)   # the fleet server's, under the name fn-fleet uses: nothing is pulled
+IMAGE=$(sed -n 's/^ *default: \(.*fleet-server:.*\)$/\1/p' apis/xfleets/definition.yaml)   # the fleet server's, under the name XFleet uses: nothing is pulled
 docker build -q -t "$IMAGE" components/fleet-server >/dev/null
 TEST_IMAGES=$(sed -n 's/.*image: "\([^"]*\)".*/\1/p' tests/*.go | sort -u)
 

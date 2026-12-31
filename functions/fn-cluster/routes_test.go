@@ -155,6 +155,13 @@ func TestEveryFleetNameIsAnsweredWithTraefiksClusterIP(t *testing.T) {
 	}
 }
 
+func TestTheXClusterSaysWhichCoreDNSRuns(t *testing.T) {
+	rsp := offline(t, remembering(three)).run(t)
+	if got := at(composedObject(t, rsp, "dns-server"), "spec", "template", "spec", "containers", 0, "image"); got != "registry.example.com/coredns:v1" {
+		t.Errorf("image = %v", got)
+	}
+}
+
 func TestWithoutTraefikOrWithoutTheFleetWhatRunsIsKept(t *testing.T) {
 	running := map[string]string{"gateway": `{"apiVersion":"gateway.networking.k8s.io/v1","kind":"Gateway","metadata":{"name":"milkydns-cluster","namespace":"milkydns-system"},"spec":{"listeners":[]}}`}
 	s := offline(t, remembering(three))

@@ -72,7 +72,7 @@ Every field, as `kubectl explain xfleet.spec --recursive` shows it on a cluster.
 | `spec.gatewayServiceRef.namespace` | string | **required**; ≤ 63 chars | The Service's namespace. | — |
 | `spec.gatewayServiceRef.name` | string | **required**; ≤ 63 chars | The Service's name. | — |
 | `spec.server` | object |  | The small server that serves the fleet file. | — |
-| `spec.server.image` | string | ≤ 500 chars | Its image, if it comes from a private registry. The default is the one released with this version of MilkyDNS. | The Deployment. |
+| `spec.server.image` | string | default `ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0-rc.1`; 1–500 chars | Its image: change it for another version, or to pull from your own registry. | The Deployment. |
 
 <!-- /fields -->
 
@@ -89,6 +89,8 @@ Every field, as `kubectl explain xfleet.spec --recursive` shows it on a cluster.
 | `status.host` | string | The name the list is served at: spec.hub.host of every XCluster. |
 
 <!-- /status -->
+
+The server's image can be changed at any time: [Change an image](xcluster.md#change-an-image).
 
 ## Check it
 
