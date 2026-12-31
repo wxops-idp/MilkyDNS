@@ -123,4 +123,4 @@ Looking something up? The [Reference]({{ site.baseurl }}{% link docs/reference/i
 
 > [!NOTE]
 >
-> v0.1.0 is being prepared: use the newest [release candidate]({{ site.repo_url }}/releases).
+> v0.1.0 is the first [release]({{ site.repo_url }}/releases). See [what is tested, and what is not]({{ site.baseurl }}{% link docs/what-is-milkydns.md %}#limits).

@@ -42,8 +42,7 @@ The green box is all you write to share a service: [see it as YAML](examples/xse
 
 > [!NOTE]
 >
-> v0.1.0 is being prepared: use the newest [release candidate](https://github.com/wxops-idp/MilkyDNS/releases). It runs on kind, and between two k3s clusters on the
-> internet, one of them behind NAT.
+> v0.1.0 is the first [release](https://github.com/wxops-idp/MilkyDNS/releases). It is tested on kind, and between two k3s clusters on the internet, one of them behind NAT.
 
 ## What you get from MilkyDNS
 

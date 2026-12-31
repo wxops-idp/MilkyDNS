@@ -16,7 +16,7 @@ MilkyDNS lets a workload in one Kubernetes cluster call a service in another by 
 
 > [!NOTE]
 >
-> v0.1.0 is being prepared: use the newest release candidate. To see everything on this page first: [Try it on your machine](guides/try-it-locally.md).
+> To see everything on this page first: [Try it on your machine](guides/try-it-locally.md).
 
 ## The problem
 

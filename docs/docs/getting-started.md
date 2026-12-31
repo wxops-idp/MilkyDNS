@@ -37,12 +37,8 @@ New here? Read these first, a few minutes each:
 
 ## Install
 
-> [!NOTE]
->
-> v0.1.0 is being prepared. Until it is out, use the newest release candidate from the [releases]({{ site.repo_url }}/releases).
-
 ```bash
-VERSION=vX.Y.Z   # the newest one
+VERSION=v0.1.0   # or a newer one, from the releases
 
 # Crossplane needs permission for what MilkyDNS creates, and the namespace it works in
 DEPLOY=https://raw.githubusercontent.com/wxops-idp/MilkyDNS/$VERSION/deploy
@@ -139,6 +135,10 @@ The real proof comes with your first [shared service](guides/share-a-service.md)
 To see it work first, `make demo` starts two local clusters and shares a service between them: [the README]({{ site.repo_url }}#see-it-work) has what it needs.
 
 With the `crossplane` CLI v2.5.0, Go 1.26 and Docker: `make run` builds the project and runs it on a local kind control plane; `make stop` removes it.
+
+## Upgrade
+
+In a few minutes, while calls go on: [Upgrade MilkyDNS](guides/upgrade.md).
 
 ## Uninstall
 
