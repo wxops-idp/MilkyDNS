@@ -84,9 +84,10 @@ spec:
                   properties:
                     image:
                       type: string
+                      minLength: 1
                       maxLength: 500
                       default: registry.k8s.io/coredns/coredns:v1.14.2
-                      description: "Its image. Written into: the Deployment."
+                      description: "Its image: change it for another version, or to pull from your own registry. Written into: the Deployment."
             status:
               type: object
               properties:

@@ -171,7 +171,7 @@ type XFleetSpecRoutes string
 
 // XFleetSpecServer The small server that serves the fleet file.
 type XFleetSpecServer struct {
-	// Image Its image, if it comes from a private registry. The default is the one released with this version of MilkyDNS. Written into: the Deployment.
+	// Image Its image: change it for another version, or to pull from your own registry. Written into: the Deployment.
 	Image *string `json:"image,omitempty"`
 }
 

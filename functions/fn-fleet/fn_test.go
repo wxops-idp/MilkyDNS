@@ -20,7 +20,7 @@ var update = flag.Bool("update", false, "write testdata/fleet.json")
 const (
 	fleet = `{"apiVersion":"wxops.cloud/v1alpha1","kind":"XFleet","metadata":{"name":"wxops"},"spec":{"zone":"wxops.internal","trustDomain":"wxops.internal",
   "healthCheck":{"timeout":"2s"},"clusters":[{"name":"gpu","gateway":{"address":"203.0.113.20"}},{"name":"a"}],"routes":"GatewayAPI","className":"traefik",
-  "gatewayServiceRef":{"namespace":"edge","name":"traefik"}}}`
+  "gatewayServiceRef":{"namespace":"edge","name":"traefik"},"server":{"image":"registry.example.com/fleet-server:v1"}}}`
 	service = `{"apiVersion":"v1","kind":"Service","metadata":{"name":"traefik","namespace":"edge"},"spec":{"selector":{"app":"traefik"},
   "ports":[{"name":"web","port":80,"targetPort":"web","protocol":"TCP"},{"name":"websecure","port":443,"targetPort":"websecure","protocol":"TCP"}]}}`
 	endpoints = `{"apiVersion":"discovery.k8s.io/v1","kind":"EndpointSlice","metadata":{"name":"traefik-x","namespace":"edge"},
@@ -139,6 +139,13 @@ func TestANewListRestartsTheServer(t *testing.T) {
 func TestCrossplaneIsAskedToRunAgainInAMinute(t *testing.T) {
 	if ttl := run(t, newRequest(fleet, everything(), nil)).GetMeta().GetTtl().AsDuration(); ttl != time.Minute {
 		t.Errorf("ttl = %s", ttl)
+	}
+}
+
+func TestTheXFleetSaysWhichServerRuns(t *testing.T) {
+	rsp := run(t, newRequest(fleet, everything(), nil))
+	if got := at(composedObject(t, rsp, "server"), "spec", "template", "spec", "containers", 0, "image"); got != "registry.example.com/fleet-server:v1" {
+		t.Errorf("image = %v", got)
 	}
 }
 

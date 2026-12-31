@@ -122,9 +122,10 @@ spec:
                   properties:
                     image:
                       type: string
+                      minLength: 1
                       maxLength: 500
-                      description: >-
-                        Its image, if it comes from a private registry. The default is the one released with this version of MilkyDNS. Written into: the Deployment.
+                      default: ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0-rc.1
+                      description: "Its image: change it for another version, or to pull from your own registry. Written into: the Deployment."
             status:
               type: object
               properties:

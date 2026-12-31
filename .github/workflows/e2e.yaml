@@ -23,6 +23,8 @@ env:
 
 jobs:
   e2e:
+    # Not for Dependabot's pull requests: CI checks those, and this runs once they are on main.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

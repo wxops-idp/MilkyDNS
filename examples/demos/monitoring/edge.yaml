@@ -1,0 +1,109 @@
+# In cluster "a": an Alloy that sends a few metrics about itself to the central one in cluster "gpu", by name. It has no certificate: Traefik shows the cluster's.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: edge
+  namespace: demo-monitoring
+data:
+  config.alloy: |
+    prometheus.exporter.self "alloy" { }
+
+    prometheus.scrape "alloy" {
+      targets         = prometheus.exporter.self.alloy.targets
+      scrape_interval = "15s"
+      forward_to      = [prometheus.relabel.few.receiver]
+    }
+
+    prometheus.relabel "few" {
+      rule {
+        source_labels = ["__name__"]
+        regex         = "up|alloy_build_info|process_resident_memory_bytes|process_cpu_seconds_total"
+        action        = "keep"
+      }
+      rule {
+        target_label = "cluster"
+        replacement  = "a"
+      }
+      forward_to = [prometheus.remote_write.central.receiver, otelcol.receiver.prometheus.central.receiver]
+    }
+
+    // Kept on disk until it is delivered.
+    prometheus.remote_write "central" {
+      external_labels = { way = "remote_write" }
+      endpoint {
+        url = "http://metrics.demo-monitoring.gpu.wxops.internal/api/v1/metrics/write"
+      }
+    }
+
+    // Kept in memory, so a restart loses what was not delivered.
+    otelcol.receiver.prometheus "central" {
+      output {
+        metrics = [otelcol.exporter.otlp.central.input]
+      }
+    }
+
+    otelcol.exporter.otlp "central" {
+      client {
+        endpoint = "otlp.demo-monitoring.gpu.wxops.internal:80"
+        tls {
+          insecure = true // to the Traefik of this cluster; between the clusters it is mutual TLS
+        }
+      }
+      retry_on_failure {
+        max_elapsed_time = "0s" // never give up; the default is 5 minutes
+      }
+      sending_queue {
+        num_consumers = 1 // in order: the central one skips a sample that is older than the last
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge
+  namespace: demo-monitoring
+spec:
+  selector:
+    matchLabels:
+      app: edge
+  template:
+    metadata:
+      labels:
+        app: edge
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.23.0
+          args:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --disable-reporting
+            - --storage.path=/data
+            - /etc/alloy/config.alloy
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 12345
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: edge
+        - name: data
+          emptyDir: {}

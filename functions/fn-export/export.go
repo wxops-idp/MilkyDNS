@@ -104,6 +104,7 @@ func Render(export, ns string, spec v1alpha1.XServiceExportSpec, c Cluster, allo
 			"hostnames":  []any{Host(export, ns, c)},
 			"rules": []any{object{
 				"filters":     filters,
+				"timeouts":    object{"request": "0s"}, // as long as the application likes: Traefik's limit cuts slow uploads and long gRPC streams
 				"backendRefs": []any{object{"name": cmp.Or(deref(ref.Name), export), "port": int64(deref(ref.Port))}},
 			}},
 		}},

@@ -1,0 +1,53 @@
+# In cluster "gpu": a small web server, shared with cluster "a", at web.demo-web.gpu.wxops.internal.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-web
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: demo-web
+spec:
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: traefik/whoami:v1.11.0
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: demo-web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: web
+  namespace: demo-web
+spec:
+  serviceRef:
+    port: 80
+  allowedClusters:
+    - a

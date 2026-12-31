@@ -1,0 +1,6 @@
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata: {name: hello, namespace: demo}
+spec:
+  serviceRef: {name: whoami, port: 80}
+  allowedClusters: []

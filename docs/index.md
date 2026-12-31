@@ -40,6 +40,21 @@ Call a service in another Kubernetes cluster by its name. The clusters keep thei
 - **A hub without keys to your clusters.** They pull what they need. The hub never writes to them, and can take access away but not give it.
 - **Nothing exotic to learn.** Crossplane, Traefik, CoreDNS and ordinary Kubernetes objects: no sidecar, no tunnel, no joined network.
 
+## See it work
+
+Real commands on two new clusters, from nothing to a refused stranger. The waiting is cut out.
+
+![Two clusters join; a pod in a calls a service in gpu by its name: 404 while nothing is shared, 403 while a is not allowed, then 200; a stranger without a certificate is refused]({{ '/assets/images/milkydns-demo.gif' | relative_url }}){: .brand-picture }
+
+On your own machine: `make demo`, from [a copy of the repository]({{ site.repo_url }}#see-it-work), in about 5 minutes.
+
+## The whole picture
+
+<a href="{{ '/assets/images/milkydns-general.png' | relative_url }}"><img class="brand-picture" src="{{ '/assets/images/milkydns-general.png' | relative_url }}" alt="A hub with the member list, and two clusters: a pod in one calls a service in the other, from Traefik to Traefik over mutual TLS"></a>
+
+The hub only keeps the member list. Calls go from Traefik to Traefik, and never through the hub.
+[Architecture]({{ site.baseurl }}{% link docs/architecture.md %}) explains every part.
+
 ## Where to start
 
 ### The story
@@ -80,6 +95,10 @@ You have clusters to connect. One goal per page, from the first command to the c
   </a>
 </div>
 
+Then four demos between two clusters: [a web server]({{ site.baseurl }}{% link docs/guides/demo-web-server.md %}),
+[central monitoring]({{ site.baseurl }}{% link docs/guides/demo-monitoring.md %}), [secrets]({{ site.baseurl }}{% link docs/guides/demo-secrets.md %}) and
+[Argo CD Agent]({{ site.baseurl }}{% link docs/guides/demo-argocd-agent.md %}).
+
 ### Explore
 
 You learn by trying, and by looking inside.
@@ -104,5 +123,4 @@ Looking something up? The [Reference]({{ site.baseurl }}{% link docs/reference/i
 
 > [!NOTE]
 >
-> The first version is being built, and has no release yet. To see it work on your machine, in about 5 minutes: `make demo`, from
-> [a copy of the repository]({{ site.repo_url }}#see-it-work).
+> v0.1.0 is being prepared: use the newest [release candidate]({{ site.repo_url }}/releases).

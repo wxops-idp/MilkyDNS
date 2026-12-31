@@ -1,4 +1,4 @@
-# ADR-003: Traefik first, for its middleware; other gateways once the concept is proven
+# ADR-003: Traefik first, for its middleware; Envoy Gateway next, once the concept is proven
 
 ## Status
 
@@ -12,7 +12,8 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
 ## Decision
 
 - Traefik is the first gateway, and the only one supported in v0.1.0.
-- Other gateways follow once v0.1.0 works, so that users keep the infrastructure they have. Which one comes first is decided by demand.
+- Other gateways follow once v0.1.0 works, so that users keep the infrastructure they have. **Envoy Gateway is the first of them** (decided 2026-12-30);
+  kgateway, also built on Envoy, can follow. After that, demand decides.
 - **The contract between clusters is only mTLS and `Host`.** The caller presents a certificate naming its cluster; the owner checks it. Neither side knows
   which gateway the other runs, so two clusters of one fleet may use different ones.
 - The kinds stay neutral: no field names Traefik. What is specific to a gateway lives in one place in the functions, chosen by the `GatewayClass`.
@@ -39,4 +40,31 @@ Traefik ships with k3s, and its middleware lets a platform team add behaviour to
 - **No failover between clusters by health, for now.** From Traefik's documentation: on Kubernetes, active health checks cover only `ExternalName` Services
   through its own CRDs, and failover by health needs file configuration. v0.1.0 does not need it, since each name means one cluster.
 
-Look again once v0.1.0 is released, to choose the second gateway. Sooner if the caller check cannot be proven in RFC-001 phase 0, or when names that span clusters are designed.
+## The way to a second gateway
+
+Checked on 2026-12-30, in the [conformance reports](https://github.com/kubernetes-sigs/gateway-api/tree/main/conformance/reports) and the projects' source. Only Traefik has been tested by us.
+
+| Gateway | Client certificate asked for ([GEP-91](https://gateway-api.sigs.k8s.io/geps/gep-91/)) | Own certificate shown ([GEP-3155](https://gateway-api.sigs.k8s.io/geps/gep-3155/)) | A way to do the caller check |
+|---|---|---|---|
+| Traefik 3.7.10 | no | no | our plugin |
+| Traefik 3.8.0 | yes | yes | our plugin |
+| Envoy Gateway 1.9.0 | yes | yes | `SecurityPolicy`: a rule on the `x-forwarded-client-cert` header that Envoy writes itself, or CEL |
+| kgateway 2.5.1 | yes | yes | `TrafficPolicy`: `rbac`, in CEL |
+| Istio 1.32.1 | yes | no, only with its own `DestinationRule` | `AuthorizationPolicy` |
+
+So v3.8 is the oldest Traefik that can share services, and Traefik is no longer the only choice. Envoy Gateway is first because it belongs to the Envoy project itself and needs no code
+of ours in the proxy.
+
+Three things tie MilkyDNS to Traefik, and are the work for each new gateway:
+
+1. **The caller check** ([ADR-004](004-caller-check.md)). With a header, the proof must show that a forged one is thrown away.
+2. **Finding the gateway.** `gatewayServiceRef` names one Service that is already there. Envoy Gateway normally makes a proxy and a Service of its own for each `Gateway`.
+3. **`routes: IngressRoute`,** which stays Traefik's.
+
+**The first proof is a mixed fleet:** one cluster with Traefik, one with Envoy Gateway, calling each other. It tests the contract above, and nobody has to change a whole fleet at once.
+It gets an RFC of its own, and v0.1.0 does not wait for it.
+
+[Traefik Hub Multi-Cluster](https://doc.traefik.io/traefik-hub/api-gateway/expose/multi-cluster) is not a way for us: it needs a licence in every cluster, and a parent stands in the path
+of each call.
+
+Look again when the mixed fleet has been tried, or when names that span clusters are designed.

@@ -17,7 +17,6 @@ const (
 	tlsSecret = "milkydns-cluster-tls" // the hub's own certificate, ADR-007
 	caName    = "milkydns-fleet-ca"    // the fleet CA, ADR-007
 	path      = "/fleet.json"          // where the list is served
-	image     = "ghcr.io/wxops-idp/milkydns-fleet-server:v0.1.0-rc.1"
 )
 
 // File is what every cluster pulls. fn-cluster reads it: testdata/fleet.json is the contract between the two.
@@ -74,9 +73,9 @@ func Render(spec v1alpha1.XFleetSpec, f File, t Traefik, ca string) (map[string]
 	}
 	labels := object{"app.kubernetes.io/name": name, "app.kubernetes.io/part-of": "milkydns"}
 	pods := object{"app.kubernetes.io/name": name}
-	img := image
-	if spec.Server != nil && deref(spec.Server.Image) != "" {
-		img = *spec.Server.Image
+	image := "" // the API has the default
+	if spec.Server != nil {
+		image = deref(spec.Server.Image)
 	}
 	probe := object{"httpGet": object{"path": "/healthz", "port": "http"}}
 	out := map[string]object{
@@ -95,7 +94,7 @@ func Render(spec v1alpha1.XFleetSpec, f File, t Traefik, ca string) (map[string]
 					"enableServiceLinks":           false,
 					"securityContext":              object{"runAsNonRoot": true, "runAsUser": int64(65532), "runAsGroup": int64(65532), "seccompProfile": object{"type": "RuntimeDefault"}},
 					"containers": []any{object{
-						"name": "server", "image": img, "args": []any{"/fleet/fleet.json"},
+						"name": "server", "image": image, "args": []any{"/fleet/fleet.json"},
 						"ports":           []any{object{"name": "http", "containerPort": int64(8080)}},
 						"readinessProbe":  probe,
 						"livenessProbe":   probe,

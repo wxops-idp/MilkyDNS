@@ -101,6 +101,15 @@ func TestATeamSharesAServiceWithTheClustersItNames(t *testing.T) {
 	eventually(t, 30*time.Second, "200 OK", member(t, "gpu"))
 }
 
+func TestACallMayTakeLongerThanAMinuteToSend(t *testing.T) {
+	needsTwoClusters(t)
+	inFleet(t, "GatewayAPI")
+	got := shell(t, "head -c 1500000 /dev/zero >/tmp/upload; curl -s -m 110 --limit-rate 20k -T /tmp/upload -o /dev/null -w '%{http_code} %{size_upload}' http://whoami.demo.gpu.wxops.internal/")
+	if got != "200 1500000" {
+		t.Errorf("an upload of 75 seconds: got %q", got)
+	}
+}
+
 func TestWithoutTheCallerCheckNothingIsShared(t *testing.T) {
 	inFleet(t, "GatewayAPI")
 	openShop(t)

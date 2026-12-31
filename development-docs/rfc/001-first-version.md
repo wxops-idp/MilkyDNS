@@ -113,15 +113,22 @@ The riskiest questions come first in each phase. A phase that misses its proof s
 
 **Phase 4 — v0.1.0**
 
-- [ ] The same end-to-end test on k3s and on one managed distribution.
-- [ ] The same example written with Skupper and with Linkerd, compared in the docs: when to choose which.
-- [ ] Three demos, each a guide:
+- [x] Two real k3s clusters over the internet, one behind NAT: joined by following the guides, then measured. What can be better is [RFC-005](005-far-apart.md). A managed distribution
+  waits until after v0.1.0.
+- [x] A few lines on Skupper, the Multi-Cluster Services API and Submariner's Lighthouse: what we learned, and when to choose them. No contest.
+- [x] Four demos, each a guide:
+  - Argo CD Agent: it works, with a header that MilkyDNS does not set yet (RFC-005);
   - a web server in one cluster, called from another;
   - central monitoring: a collector in a spoke pushes metrics to the hub;
   - secrets: External Secrets in a spoke reads from OpenBao on the hub, which exports it like any other service; a `ClusterExternalSecret` brings one secret to several
     namespaces. It uses the OpenBao of phase 3, with a login and a role of its own.
-- [ ] A getting-started guide: two clusters connected by following it, nothing else.
-- [ ] The home page shows a demo and the architecture as one picture, between what you get and where to start.
+- [x] A getting-started guide: two clusters connected by following it, nothing else.
+- [x] The home page shows the architecture as one picture, between what you get and where to start.
+- [x] The home page and the README show a recorded demo, made by [`assets/demo`](../../assets/demo/README.md).
+- [x] Dependencies: one Dependabot pull request a month. The versions it does not see are [listed](../../CONTRIBUTING.md#versions-that-dependabot-does-not-see).
+- [x] The full end-to-end tests, before v0.1.0-rc.2.
+- [ ] Both real clusters upgraded to v0.1.0-rc.2 while calls run, and a guide for it. There, calls that take longer than a minute to send; then the full tests once more,
+  because the images moved into the API after the last run. Then v0.1.0.
 
 Each kind ships with its example, end-to-end test and reference page, as [AGENTS.md](../../AGENTS.md) asks.
 
@@ -187,6 +194,6 @@ Moving a cluster to OpenBao is what we recommend, and never enforce. So it must 
 
 ## Open questions
 
-1. Secrets cross in clear between a pod and its own gateway (ADR-002). Is that acceptable for the secrets demo, or does the local gateway need a TLS
-   listener for pods?
-2. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: document a manual step for v0.1.0?
+1. Secrets cross in clear between a pod and its own gateway (ADR-002). For the demo that is acceptable, and its guide says so; the rest is in [RFC-005](005-far-apart.md).
+2. DNS on Talos and kubeadm, where the only hook is the `coredns` ConfigMap: a manual step, in [the guide](../../docs/docs/guides/forward-dns.md). Talos takes it out again at every
+   upgrade of Kubernetes.

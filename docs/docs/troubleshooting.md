@@ -30,9 +30,13 @@ Every reason is explained in the reference: [`XCluster`](reference/xcluster.md),
 | `Could not resolve host` | the cluster's DNS does not forward the zone, or forwards it to an old address | [The name does not resolve](#the-name-does-not-resolve) |
 | `403`, `this cluster may not call this service` | the calling cluster is not in `allowedClusters`, or no longer in the `XFleet` | add it where it is missing |
 | `404` | the name is wrong, the service is not shared, or that cluster is not in the fleet | compare it with `HOST` in `kubectl get xserviceexport -A` |
+| `421` | the other cluster changed its `routes`, and Traefik still uses the old connection | wait: it is closed after 90 seconds without a call |
 | `429` | the service's own rate limit | the `Middleware` in its `extensionRefs` |
 | `500` | the other gateway did not prove its name | `status.peers` of the `XCluster` says `its certificate is wrong`: see [Certificates](certificates.md#what-to-do-when) |
 | `502`, `504` | the other cluster cannot be reached on port 443, or the service has no ready pod | `status.peers`, then `AVAILABLE` of the export |
+| `503`, `no available server` | the service was shared a moment ago | wait two seconds |
+| nothing at all, until your own timeout | the link between the clusters was cut without a sign | give every call a timeout. After the link is back, it can take a minute until calls work again |
+| cut after 60 seconds | the call takes longer than that to **send**, and the calling cluster has `routes: IngressRoute` | use `routes: GatewayAPI` in the calling cluster |
 
 `status.peers` shows how this cluster sees each of the others:
 
@@ -40,18 +44,20 @@ Every reason is explained in the reference: [`XCluster`](reference/xcluster.md),
 kubectl get xcluster <name> -o jsonpath='{range .status.peers[*]}{.name} {.state} {.reason}{"\n"}{end}'
 ```
 
+**A peer is `Unavailable`, but calls to it work?** It is far away, and answers later than the check waits. Raise `healthCheck.timeout` in the [`XFleet`](reference/xfleet.md).
+
 ## The name does not resolve
 
 Compare the address in the cluster's DNS with the one MilkyDNS has now:
 
 ```bash
 kubectl get xcluster <name> -o jsonpath='{.status.dnsAddress}{"\n"}'
-kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'   # on k3s and AKS: coredns-custom
+kubectl -n kube-system get configmap coredns coredns-custom kube-dns -o yaml --ignore-not-found | grep -A2 wxops.internal
 ```
 
-- **No block for the zone:** add it, [step 5 of joining](guides/join-a-cluster.md#step-5-forward-the-fleets-names).
+- **No block for the zone:** [add it](guides/forward-dns.md). On Talos an upgrade of Kubernetes removes it.
 - **Another address:** the `XCluster` was deleted and created again, which gives its DNS a new address. Put the new one in the block.
-- **The same address:** ask it directly, as in that step. If it answers, look for a NodeLocal DNSCache.
+- **The same address:** ask it directly, as in [step 5 of joining](guides/join-a-cluster.md#step-5-forward-the-fleets-names). If it answers, look for a [NodeLocal DNSCache](guides/forward-dns.md#nodelocal-dnscache).
 
 ## A cluster does not join
 
@@ -71,6 +77,11 @@ kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'   # 
 
 - **`forbidden: User … cannot get resource "xserviceexports"`:** only `cluster-admin` and `wxops:platform-admin` may share a service: ask the platform team. See [who is trusted with what](architecture.md#who-is-trusted-with-what).
 - **A message that begins with `milkydns:`** comes from the admission policy: see [what it refuses](reference/labels.md#what-the-admission-policy-refuses).
+
+## The upgrade of Traefik stops with `nil pointer … forwardingTimeouts`
+
+`helm upgrade --reuse-values` kept the old chart's defaults, and the newer chart has a section that they lack. Nothing was changed. Use `--reset-then-reuse-values` instead, and upgrade
+[Gateway API too](getting-started.md#traefik-and-gateway-api-belong-together).
 
 ## Your own site stopped, or `FrontendValidationConflict`
 

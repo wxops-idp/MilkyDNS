@@ -93,7 +93,7 @@ spec:
 - **Creates, in this cluster:** the `Gateway`, with an internal way out and, if it exports, an mTLS way in; one route per
   peer; the CoreDNS that answers the fleet zone with the local gateway.
 - **Checks** that it can reach every peer securely, and shows it as `Available`, `Unavailable` or `NoGateway` ([ADR-008](adr/008-cluster-availability.md)).
-- **Guards** the fleet's gateway with one admission policy: only Crossplane may attach a route to it ([ADR-004](adr/004-caller-check.md)).
+- **Guards** the fleet's gateway with one admission policy: only Crossplane may attach a route to it, or use the fleet's names ([ADR-004](adr/004-caller-check.md)).
 - **Reads** its certificate from the Secret `milkydns-cluster-tls`, whoever wrote it, and the fleet CA from the
   ConfigMap `milkydns-fleet-ca` ([ADR-007](adr/007-joining-and-certificates.md)).
 - **Status:** joined or not, certificate expiry with a warning before it, fleet revision applied, whether the hub answers, each peer's

@@ -1,0 +1,18 @@
+# In cluster "a": Helm values for Argo CD. It deploys, into one namespace only, and has no web UI.
+createClusterRoles: false # by default Argo CD may do everything in the whole cluster
+configs:
+  cm:
+    resource.respectRBAC: normal # look only at what it may read
+  clusterCredentials:
+    in-cluster:
+      server: https://kubernetes.default.svc
+      namespaces: demo-argocd-app
+      clusterResources: false
+      config:
+        tlsClientConfig: {insecure: false}
+applicationSet: {replicas: 0}
+server: {enabled: false}
+dex: {enabled: false}
+notifications: {enabled: false}
+global:
+  networkPolicy: {create: false} # it would keep the agent away from Redis

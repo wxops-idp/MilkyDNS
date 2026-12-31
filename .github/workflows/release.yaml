@@ -43,7 +43,7 @@ jobs:
       - name: fn-fleet names the fleet server's image by this version (make release writes it)
         run: |
           SERVER="$PACKAGE-fleet-server:$VERSION"
-          grep -q "\"$SERVER\"" functions/fn-fleet/fleet.go || { echo "::error::functions/fn-fleet/fleet.go does not name $SERVER"; exit 1; }
+          grep -q "default: $SERVER\$" apis/xfleets/definition.yaml || { echo "::error::apis/xfleets/definition.yaml does not name $SERVER"; exit 1; }
           echo "SERVER=$SERVER" >> "$GITHUB_ENV"
       - name: Release notes
         uses: orhun/git-cliff-action@v4

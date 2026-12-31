@@ -1,0 +1,8 @@
+# One cluster's membership: its own name, and where the hub is.
+apiVersion: wxops.cloud/v1alpha1
+kind: XCluster
+metadata:
+  name: $NAME
+spec:
+  hub: {host: fleet.wxops.internal, address: $A}
+  gatewayServiceRef: {namespace: traefik, name: traefik}

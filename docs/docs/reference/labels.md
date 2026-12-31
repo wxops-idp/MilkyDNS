@@ -43,12 +43,16 @@ Do not edit them: Crossplane sets them back.
 
 ## What the admission policy refuses
 
-Only two things, to everybody but Crossplane and cluster administrators. No other route, gateway or `Ingress` of the cluster concerns it:
+Only three things. No other route, gateway or `Ingress` of the cluster concerns it:
 
 | You see | Do this instead |
 |---------|-----------------|
 | `milkydns: this object is generated` | change the `XServiceExport`, `XCluster` or `XFleet` it belongs to |
 | `milkydns: the fleet's gateway takes only routes with the caller check` | [share the service](../guides/share-a-service.md), or attach the route to a gateway of your own |
+| `milkydns: this host name belongs to the fleet` | use a host name that is not under `<cluster>.<zone>`; to share the service, use an [`XServiceExport`](../guides/share-a-service.md) |
+
+Crossplane may do all three, and cluster administrators the first two. A route that matches **every** host is not refused: with a high priority it can take the
+fleet's calls, as it can take those of every site on the same Traefik.
 
 ## Crossplane's, worth knowing
 

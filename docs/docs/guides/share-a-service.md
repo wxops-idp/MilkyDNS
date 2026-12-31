@@ -70,11 +70,13 @@ curl http://vllm.ai-suite.gpu.wxops.internal
 | `403`, `this cluster may not call this service` | the cluster is not in `allowedClusters`, or no longer in the fleet |
 | `404` | the name is wrong, or not shared: look at the export's conditions |
 | `502` | the other cluster cannot be reached, or has no ready pod |
+| `503` | the service was shared a moment ago: Traefik learns the address of its pods about two seconds later |
 
 ## Who gets in
 
 - Only the clusters in `allowedClusters`. An empty list means nobody.
 - The check is per cluster: **every** workload in cluster `a` can call it. If that is too much, the service must check its callers itself.
+- The service is not told which cluster called. A header that names one is only the caller's word.
 - A cluster that the fleet no longer lists is refused within a minute or two, even if you still list it. `status.ignored` shows it.
 - Taking a cluster off your list works within seconds, on open connections too.
 

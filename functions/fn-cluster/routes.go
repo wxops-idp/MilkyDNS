@@ -21,7 +21,7 @@ type object = map[string]any
 // peer. The gateway takes routes of other namespaces only once it is guarded.
 func Render(cluster string, spec v1alpha1.XClusterSpec, f File, t Traefik, ca string, guarded bool) map[string]object {
 	out := map[string]object{}
-	guard(out)
+	guard(out, f)
 	dns(out, spec, f, t)
 	exports := false
 	for _, c := range f.Clusters {
@@ -83,7 +83,7 @@ func peer(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik, 
 	}
 	proves, names := "gw."+c.Name+"."+f.Zone, c.Name+"."+f.Zone
 	if deref(spec.Routes) == "IngressRoute" {
-		out[name+"-trust"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "ServersTransport", "metadata": meta(name), "spec": object{
+		out[name+"-transport"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "ServersTransport", "metadata": meta(name), "spec": object{
 			"serverName": proves, "rootCAs": []any{object{"configMap": caName}}, "certificatesSecrets": []any{tlsSecret},
 		}}
 		out[name+"-ingressroute"] = object{"apiVersion": "traefik.io/v1alpha1", "kind": "IngressRoute", "metadata": meta(name), "spec": object{
@@ -102,7 +102,8 @@ func peer(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik, 
 	out[name+"-httproute"] = object{"apiVersion": "gateway.networking.k8s.io/v1", "kind": "HTTPRoute", "metadata": meta(name), "spec": object{
 		"parentRefs": []any{object{"name": gatewayName, "sectionName": "pods"}},
 		"hostnames":  []any{"*." + names},
-		"rules":      []any{object{"backendRefs": []any{object{"name": name, "port": int64(443)}}}},
+		// Without it Traefik cuts a call that takes longer than a minute to send: a slow upload, or a gRPC stream open in both directions.
+		"rules": []any{object{"timeouts": object{"request": "0s"}, "backendRefs": []any{object{"name": name, "port": int64(443)}}}},
 	}}
 }
 
@@ -139,9 +140,9 @@ func dns(out map[string]object, spec v1alpha1.XClusterSpec, f File, t Traefik) {
     }
 }
 `, f.Zone, record, t.ClusterIP, other)
-	image := "registry.k8s.io/coredns/coredns:v1.14.2"
-	if spec.DNS != nil && deref(spec.DNS.Image) != "" {
-		image = *spec.DNS.Image
+	image := "" // the API has the default
+	if spec.DNS != nil {
+		image = deref(spec.DNS.Image)
 	}
 	pods := object{"app.kubernetes.io/name": dnsName}
 	probe := object{"httpGet": object{"path": "/ready", "port": int64(8080)}}

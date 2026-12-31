@@ -1,0 +1,126 @@
+# In cluster "gpu": the central Alloy. It takes metrics from cluster "a" by Prometheus remote write and by OTLP, and prints them: no database.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: central
+  namespace: demo-monitoring
+data:
+  config.alloy: |
+    prometheus.receive_http "clusters" {
+      http {
+        listen_address = "0.0.0.0"
+        listen_port    = 9999
+      }
+      forward_to = [prometheus.echo.arrived.receiver]
+    }
+
+    otelcol.receiver.otlp "clusters" {
+      grpc {
+        endpoint = "0.0.0.0:4317"
+      }
+      output {
+        metrics = [otelcol.exporter.prometheus.clusters.input]
+      }
+    }
+
+    otelcol.exporter.prometheus "clusters" {
+      forward_to = [prometheus.echo.arrived.receiver]
+    }
+
+    prometheus.echo "arrived" { }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: central
+  namespace: demo-monitoring
+spec:
+  selector:
+    matchLabels:
+      app: central
+  template:
+    metadata:
+      labels:
+        app: central
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.23.0
+          args:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --disable-reporting
+            - --storage.path=/data
+            - /etc/alloy/config.alloy
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 12345
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: central
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics
+  namespace: demo-monitoring
+spec:
+  selector:
+    app: central
+  ports:
+    - port: 9999
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otlp
+  namespace: demo-monitoring
+spec:
+  selector:
+    app: central
+  ports:
+    - port: 4317
+      appProtocol: kubernetes.io/h2c # gRPC
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: metrics
+  namespace: demo-monitoring
+spec:
+  serviceRef:
+    port: 9999
+  allowedClusters:
+    - a
+---
+apiVersion: wxops.cloud/v1alpha1
+kind: XServiceExport
+metadata:
+  name: otlp
+  namespace: demo-monitoring
+spec:
+  serviceRef:
+    port: 4317
+  allowedClusters:
+    - a

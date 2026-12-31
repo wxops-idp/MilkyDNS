@@ -36,7 +36,8 @@ without installing anything.
 Versions are `vX.Y.Z` (`vX.Y.Z-rc.N` for a pre-release): the git tag, the Configuration package `ghcr.io/wxops-idp/milkydns:vX.Y.Z`, the fleet server's image and the
 `CHANGELOG.md` section all carry the same one. Release from an up-to-date `main`, with [git-cliff](https://git-cliff.org) installed.
 
-A release runs no end-to-end test again: that belongs to the change ([below](#commits-and-pull-requests)). `main` must be green. Then:
+A release runs no end-to-end test again: that belongs to the change ([below](#commits-and-pull-requests)). `main` must be green. Never write `[skip ci]` in its commit: that skips the
+Release workflow too. Then:
 
 ```bash
 make release-notes VERSION=v0.1.0   # preview the notes, written from the Conventional Commits since the last tag
@@ -49,6 +50,18 @@ breaking change; it opens the GitHub release, above the changelog. `make release
 and any change under `docs/` and `development-docs/`; commit everything else first.
 
 GHCR creates new packages as private: make the Configuration, its `milkydns_fn-*` function packages and `milkydns-fleet-server` public after the first release.
+
+## Versions that Dependabot does not see
+
+We stay on a stable version that the tests passed with, and do not follow each new one. A security fix that concerns us is the exception. Look at them before a minor release:
+
+| Version of | Written in |
+|---|---|
+| CoreDNS | `apis/xclusters/definition.yaml`, the default of `spec.dns.image` |
+| Traefik's chart, Gateway API, `cloud-provider-kind`, cert-manager, OpenBao | `hack/e2e/`; the first two also in `docs/docs/getting-started.md` |
+| Crossplane and its CLI | `Makefile`, `crossplane-project.yaml`, `.github/workflows/`, `AGENTS.md`, this page |
+| golangci-lint, govulncheck, KCL, git-cliff | `.github/workflows/` |
+| What the demos install | `examples/demos/`, `docs/docs/guides/demo-*.md` |
 
 ## Commits and pull requests
 

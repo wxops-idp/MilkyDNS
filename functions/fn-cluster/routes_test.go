@@ -64,6 +64,9 @@ func TestEveryPeerWithAGatewayHasOneRoute(t *testing.T) {
 	if got := at(composedObject(t, rsp, "peer-a-httproute"), "spec", "hostnames", 0); got != "*.a.wxops.internal" {
 		t.Errorf("route = %v", got)
 	}
+	if got := at(composedObject(t, rsp, "peer-a-httproute"), "spec", "rules", 0, "timeouts", "request"); got != "0s" {
+		t.Errorf("a call may take %v, want no limit", got)
+	}
 	if got := at(composedObject(t, rsp, "peer-a-address"), "endpoints", 0, "addresses", 0); got != "203.0.113.10" {
 		t.Errorf("address = %v", got)
 	}
@@ -110,9 +113,19 @@ func TestAClusterThatOnlyCallsOthersHasNoWayIn(t *testing.T) {
 	}
 }
 
+func TestChangingRoutesLeavesNothingBehind(t *testing.T) {
+	before, after := offline(t, remembering(three)).run(t), offline(t, strings.Replace(remembering(three), "GatewayAPI", "IngressRoute", 1)).run(t)
+	for _, name := range names(before) {
+		// Crossplane forgets the old object, and never deletes it, when its name goes to another kind.
+		if slices.Contains(names(after), name) && at(composedObject(t, before, name), "kind") != at(composedObject(t, after, name), "kind") {
+			t.Errorf("%s is of another kind after the change", name)
+		}
+	}
+}
+
 func TestTheSameWithTraefiksIngressRoute(t *testing.T) {
 	rsp := offline(t, strings.Replace(remembering(three), "GatewayAPI", "IngressRoute", 1)).run(t)
-	want := []string{"ca", "dns-config", "dns-server", "dns-service", "guard", "guard-binding", "ingressroute", "peer-a-address", "peer-a-ingressroute", "peer-a-service", "peer-a-trust", "tls"}
+	want := []string{"ca", "dns-config", "dns-server", "dns-service", "guard", "guard-binding", "ingressroute", "peer-a-address", "peer-a-ingressroute", "peer-a-service", "peer-a-transport", "tls"}
 	if got := names(rsp); !slices.Equal(got, want) {
 		t.Fatalf("objects = %v\nwant %v", got, want)
 	}
@@ -142,6 +155,13 @@ func TestEveryFleetNameIsAnsweredWithTraefiksClusterIP(t *testing.T) {
 	}
 }
 
+func TestTheXClusterSaysWhichCoreDNSRuns(t *testing.T) {
+	rsp := offline(t, remembering(three)).run(t)
+	if got := at(composedObject(t, rsp, "dns-server"), "spec", "template", "spec", "containers", 0, "image"); got != "registry.example.com/coredns:v1" {
+		t.Errorf("image = %v", got)
+	}
+}
+
 func TestWithoutTraefikOrWithoutTheFleetWhatRunsIsKept(t *testing.T) {
 	running := map[string]string{"gateway": `{"apiVersion":"gateway.networking.k8s.io/v1","kind":"Gateway","metadata":{"name":"milkydns-cluster","namespace":"milkydns-system"},"spec":{"listeners":[]}}`}
 	s := offline(t, remembering(three))
@@ -160,6 +180,26 @@ func TestLeavingTheFleetRemovesEveryPeer(t *testing.T) {
 	s.xr = remembering(three)
 	if got := names(s.run(t)); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "peer-") }) {
 		t.Errorf("objects = %v", got)
+	}
+}
+
+func TestNamesOfTheFleetAreTheMembersAndTheHubs(t *testing.T) {
+	fleet := regexp.MustCompile(fleetNames(File{Zone: "example.com", Clusters: []Member{{Name: "a"}, {Name: "gpu"}}}))
+	for _, name := range []string{
+		"pay.demo.a.example.com", "*.gpu.example.com", "gw.a.example.com", "fleet.example.com",
+		"Host(`pay.demo.a.example.com`) && PathPrefix(`/`)", "HostRegexp(`^.+.gpu.example.com$`)", "Host(`fleet.example.com`)", "HostSNI(`gw.a.example.com`)",
+	} {
+		if !fleet.MatchString(name) {
+			t.Errorf("%s is a name of the fleet", name)
+		}
+	}
+	for _, name := range []string{
+		"example.com", "shop.example.com", "a.example.com", "pay.demo.mars.example.com", "myfleet.example.com", "x.fleet.example.com", "pay.demo.a.example.com.evil.test",
+		"pay.demo.a.example.community", "Host(`shop.example.com`) && PathPrefix(`/a`)", "*",
+	} {
+		if fleet.MatchString(name) {
+			t.Errorf("%s is nobody's in the fleet", name)
+		}
 	}
 }
 
